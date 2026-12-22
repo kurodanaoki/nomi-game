@@ -91,6 +91,7 @@
   const actions = {
     home() { S.screen = 'home'; S.g = null; },
     edit() { S.screen = 'edit'; },
+    about() { S.screen = 'about'; },
     penalty(v) { S.penalty = v; },
     sound() { S.sound = !S.sound; unlockAudio(); },
     add() {
@@ -200,13 +201,24 @@
   const screens = {
     home: () => `
       <div class="top"><h1 tabindex="-1">飲みゲーまとめ</h1>${btn(S.sound ? '音あり' : '音なし', 'sound')}</div>
+      <p class="age">お酒は20歳から。ソフトドリンクでも遊べます。</p>
       <div class="rail">${Object.entries(GAMES).map(([k, g]) =>
         `<button class="slip" data-a="rules" data-v="${k}"><b>${g.title}</b><span>${g.info.replace('\n', '<br>')}</span></button>`).join('')}</div>
       <section class="paper"><div class="top"><h2>参加者と負けた回数</h2>${btn('編集', 'edit')}</div>
         ${S.players.map(p => `<div class="row"><b>${esc(p.name)}</b>${tally(p.lost)}</div>`).join('')}</section>
       <section><h2 style="margin-bottom:8px">罰ゲーム</h2>
         ${seg('penalty', S.penalty, [['sip', '一口'], ['neta', 'ひとネタ'], ['mix', 'おまかせ']])}
-        <p class="small" style="margin-top:8px">「一口」はソフトドリンクでも構いません。お酒は20歳から。飲めない人にすすめない、一気飲みはしない、飲んだら運転しない。</p></section>`,
+        <p class="small" style="margin-top:8px">「一口」は好きな飲みもので。飲めない人にすすめない、一気飲みはしない、飲んだら運転しない。</p></section>
+      ${btn('使い方と記録の扱い', 'about')}`,
+
+    about: () => `
+      <h1 tabindex="-1">使い方と記録の扱い</h1>
+      <section class="paper"><h2>お酒について</h2><p>20歳未満の飲酒は法律で禁止されています。妊娠中や授乳中の人、薬を飲んでいる人、運転する人も、お酒なしで遊んでください。具合の悪い人がいたら、すぐにゲームをやめてください。</p></section>
+      <section class="paper"><h2>保存するもの</h2><p>参加者の名前、負けた回数、設定、出たお題の番号を、このスマホのブラウザの中だけに保存します。作った人にも、ほかの人にも送られません。ブラウザのサイトデータを消すと、記録も消えます。</p></section>
+      <section class="paper"><h2>外部との通信</h2><p>ページの配信にCloudflare、文字の表示にGoogle Fontsを使っています。そのとき、IPアドレスなどの接続情報がそれぞれの会社に届きます。</p></section>
+      <section class="paper"><h2>音が鳴らないとき</h2><p>iPhoneは、本体の消音モードを解除して音量を上げてください。</p></section>
+      ${/^https:\/\//.test(CONTACT_URL) ? `<p><a href="${esc(CONTACT_URL)}" target="_blank" rel="noopener">問い合わせ</a></p>` : ''}
+      ${btn('戻る', 'home', '', 'main')}`,
 
     edit: () => `
       <h1 tabindex="-1">参加者</h1><p>座っている順に並べてください。「お題爆弾」はこの順に回ります。</p>
