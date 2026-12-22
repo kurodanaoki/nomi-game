@@ -4,6 +4,7 @@
 // 「今どうなっているか」を S だけにまとめると、画面とデータが食い違いにくくなる。
 {
   const app = document.getElementById('app');
+  const { sign, face, ico } = ART;            // 絵の部品は art.js にある
   const SAVE_KEY = 'nomi-game-v1';
 
   let S = {
@@ -20,31 +21,31 @@
   };
 
   const GAMES = {
-    jikaku: { title: '自覚ある？', min: 3, info: '3人から\n約3分', rules: [
+    jikaku: { title: '自覚ある？', min: 3, info: '3人から|3分', rules: [
       '「この中で一番〇〇なのは？」に、1人ずつ隠れて投票します。',
       '続けて「自分が1位になるか」も予想します。',
       '予想を外した人、つまり自覚がなかった人が負けです。1位でも予想が当たれば助かります。'] },
-    bakudan: { title: 'お題爆弾', min: 2, info: '2人から\n約1分', rules: [
+    bakudan: { title: 'お題爆弾', min: 2, info: '2人から|1分', rules: [
       'お題に合う答えを1つ言ったら、ボタンを押して次の人にスマホを渡します。',
       '爆発までの時間は毎回変わり、画面には出ません。',
       '爆発したときに持っていた人が負けです。前の人と同じ答えは使えません。'] },
-    wolf: { title: 'ワードウルフ', min: 3, info: '3人から\n約5分', rules: [
+    wolf: { title: 'ワードウルフ', min: 3, info: '3人から|5分', rules: [
       '1人ずつ言葉を見ます。1人だけ、少し違う言葉を持つ「ウルフ」がいます。',
       '自分がウルフかどうかは分かりません。3分間、言葉について話して探ります。',
       '多数決でウルフを当てます。見つかったウルフも、みんなの言葉を当てれば逆転勝ちです。'] },
-    ng: { title: 'NGワード', min: 3, info: '3人から\n約5分', rules: [
+    ng: { title: 'NGワード', min: 3, info: '3人から|5分', rules: [
       '1人に1つずつ、言ってはいけない言葉があります。自分の言葉だけは見られません。',
       'スマホを回して、ほかの人の言葉を確かめてから、5分間ふつうに話します。',
       '自分のNGワードを言ってしまった人が負けです。相手に言わせる質問をしましょう。'] },
-    majority: { title: '多数派', min: 3, info: '3人から\n約2分', rules: [
+    majority: { title: '多数派', min: 3, info: '3人から|2分', rules: [
       '二択のどちらかを、1人ずつ隠れて選びます。',
       '自分の好みではなく「みんながどちらを選ぶか」を考えるのがこつです。',
       '少なかった方を選んだ人が負けです。同数か全員一致なら、だれも負けません。'] },
-    stop: { title: 'ピタリ止め', min: 2, info: '2人から\n約2分', rules: [
+    stop: { title: 'ピタリ止め', min: 2, info: '2人から|2分', rules: [
       '決められた秒数ちょうどだと思ったところで、ボタンを押して止めます。',
       '時計は画面に出ません。結果は全員が終わってから発表します。',
       '一番ずれていた人が負けです。待っている人は、話しかけて邪魔してもかまいません。'] },
-    card: { title: 'ドクロ札', min: 2, info: '2人から\n約1分', rules: [
+    card: { title: 'ドクロ札', min: 2, info: '2人から|1分', rules: [
       '伏せた札を、順番に1枚ずつめくります。',
       '1枚だけドクロが混ざっています。',
       'ドクロをめくった人が負けです。考えることがないので、疲れてきたころに向いています。'] }
@@ -277,9 +278,14 @@
 
   // ---------- 画面の部品 ----------
   const btn = (text, action, value = '', cls = '') =>
-    `<button class="${cls}" data-a="${action}" data-v="${value}">${text}</button>`;
-  const head = () => `<div class="top"><b>${GAMES[S.g.game].title}</b>${btn('やめる', 'home')}</div>`;
-  const names = (action, list) => `<div class="grid">${list.map(p => btn(esc(p.name), action, p.id)).join('')}</div>`;
+    `<button class="btn ${cls}" data-a="${action}" data-v="${value}">${text}</button>`;
+  const bar = (title, action, icon, label) => `<div class="bar-top"><button data-a="${action}" data-v="" aria-label="${label}">${ico(icon)}</button>${title}</div>`;
+  const head = () => bar(`<b>${GAMES[S.g.game].title}</b>`, 'home', 'close', 'やめる');       // 遊んでいる間の上の帯
+  const page = title => bar(`<h1 tabindex="-1">${title}</h1>`, 'home', 'back', '戻る');       // 設定などの上の帯
+  const names = (action, list) => `<div class="grid faces">${list.map(p => btn(face(p.id) + `<span>${esc(p.name)}</span>`, action, p.id)).join('')}</div>`;
+  const who = (id, small = '') => `<span class="who">${face(id)}<span>${nameOf(id)}${small && `<span class="small">${small}</span>`}</span></span>`;
+  const turn = () => S.players[S.g.turn];
+  const fact = g => { const [n, t] = g.info.split('|'); return `<p class="fact">${ico('people')}${n}${ico('clock')}約${t}</p>`; };
   // 負けた回数を「正」の字で表す。1画ずつの線を、回数の分だけ描く
   const STROKES = ['M3 3H17', 'M10 3V17', 'M10 10H16', 'M5 9V17', 'M2 17H18'];
   function tally(n) {
@@ -290,92 +296,88 @@
   }
   const seg = (action, now, items) => `<div class="seg">${items.map(([v, t]) =>
     `<button data-a="${action}" data-v="${v}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
-  const BOMB = `<svg class="bomb" viewBox="0 0 200 200" aria-hidden="true">
-    <path d="M128 48Q140 14 172 26" fill="none" stroke="#fff6dc" stroke-width="7" stroke-linecap="round"/>
-    <path d="M174 4l5 14 15-3-9 12 9 12-15-3-5 14-5-14-15 3 9-12-9-12 15 3z" fill="#ffc931"/>
-    <rect x="104" y="40" width="40" height="28" rx="4" transform="rotate(24 124 54)" fill="#3b2a27"/>
-    <circle cx="92" cy="122" r="72" fill="#1c1210"/><path d="M42 104Q52 74 80 66" fill="none" stroke="#fff6dc" stroke-width="9" stroke-linecap="round"/>
-    <g fill="#fff6dc"><circle cx="70" cy="120" r="11"/><circle cx="116" cy="120" r="11"/></g>
-    <circle cx="73" cy="122" r="5"/><circle cx="113" cy="122" r="5"/>
-    <path d="M54 100l24 8M132 100l-24 8M74 152q19-16 38 0" fill="none" stroke="#ffc931" stroke-width="6" stroke-linecap="round"/></svg>`;
 
   // ---------- 画面ごとのHTML ----------
   const screens = {
     home: () => `
-      <div class="top"><h1 tabindex="-1">飲みゲーまとめ</h1>${btn(S.sound ? '音あり' : '音なし', 'sound')}</div>
+      <div class="bar-top home"><h1 tabindex="-1">飲みゲーまとめ</h1>
+        <button data-a="sound" data-v="" aria-label="${S.sound ? '音を消す' : '音を出す'}">${ico(S.sound ? 'sound' : 'mute')}</button>
+        <button data-a="about" data-v="" aria-label="使い方と記録の扱い">${ico('help')}</button></div>
+      <div class="crew">${S.players.map(p => `<button data-a="edit" data-v="" aria-label="${esc(p.name)}、負け${p.lost}回。参加者を編集">${face(p.id)}<span>${esc(p.name)}</span><i>${p.lost ? `負け${p.lost}` : ''}</i></button>`).join('')}
+        <button class="edit-crew" data-a="edit" data-v=""><i class="add">${ico('pen')}</i><span>編集</span></button></div>
       <p class="age">お酒は20歳から。ソフトドリンクでも遊べます。</p>
-      ${[0, 4].map(from => `<div class="rail">${[...Object.entries(GAMES).map(([k, g]) =>
-        `<button class="slip" data-a="rules" data-v="${k}"><b>${g.title}</b><span>${g.info.replace('\n', '<br>')}</span></button>`),
-        '<button class="slip any" data-a="omakase" data-v=""><b>おまかせ</b><span>人数に<br>合わせて</span></button>'].slice(from, from + 4).join('')}</div>`).join('')}
-      <section class="paper"><div class="top"><h2>参加者と負けた回数</h2>${btn('編集', 'edit')}</div>
-        ${S.players.map(p => `<div class="row"><b>${esc(p.name)}</b>${tally(p.lost)}</div>`).join('')}
-        ${S.log.length ? `<p style="margin-top:12px">${btn('今日の結果発表', 'final', '', 'wide')}</p>` : ''}</section>
-      <section><h2 style="margin-bottom:8px">罰ゲーム</h2>
+      <div class="games">${Object.entries(GAMES).map(([k, g]) => `<button data-a="rules" data-v="${k}" aria-label="${g.title}">${sign(k)}${fact(g)}</button>`).join('')}
+        <button data-a="omakase" data-v="" aria-label="おまかせ">${sign('omakase')}<p class="fact">${ico('people')}人数に合わせて選ぶ</p></button></div>
+      <section class="paper"><p class="label" style="margin-bottom:8px">負けた人の罰ゲーム</p>
         ${seg('penalty', S.penalty, [['sip', '一口'], ['neta', 'ひとネタ'], ['mix', 'おまかせ']])}
         <p class="small" style="margin-top:8px">「一口」は好きな飲みもので。飲めない人にすすめない、一気飲みはしない、飲んだら運転しない。</p></section>
-      <div class="grid two">${btn('お題を足す', 'odai')}${btn('使い方と記録の扱い', 'about')}</div>`,
+      <div class="paper list">
+        ${S.log.length ? `<button data-a="final" data-v="">${ico('cup')}今日の結果発表${ico('go')}</button>` : ''}
+        <button data-a="odai" data-v="">${ico('plus')}お題を足す${ico('go')}</button></div>`,
 
     about: () => `
-      <h1 tabindex="-1">使い方と記録の扱い</h1>
+      ${page('使い方と記録の扱い')}
       <section class="paper"><h2>お酒について</h2><p>20歳未満の飲酒は法律で禁止されています。妊娠中や授乳中の人、薬を飲んでいる人、運転する人も、お酒なしで遊んでください。具合の悪い人がいたら、すぐにゲームをやめてください。</p></section>
       <section class="paper"><h2>保存するもの</h2><p>参加者の名前、負けた回数、設定、自分たちで足したお題、遊んだゲームの記録を、このスマホのブラウザの中だけに保存します。作った人にも、ほかの人にも送られません。ブラウザのサイトデータを消すと、記録も消えます。</p></section>
-      <section class="paper"><h2>外部との通信</h2><p>ページの配信にGitHub PagesまたはCloudflare、文字の表示にGoogle Fontsを使っています。そのとき、IPアドレスなどの接続情報がそれぞれの会社に届きます。</p></section>
+      <section class="paper"><h2>外部との通信</h2><p>ページの配信にGitHub PagesまたはCloudflare、題字の表示にGoogle Fontsを使っています。そのとき、IPアドレスなどの接続情報がそれぞれの会社に届きます。</p></section>
       <section class="paper"><h2>音が鳴らないとき</h2><p>iPhoneは、本体の消音モードを解除して音量を上げてください。</p></section>
       ${/^https:\/\//.test(CONTACT_URL) ? `<p><a href="${esc(CONTACT_URL)}" target="_blank" rel="noopener">問い合わせ</a></p>` : ''}
-      ${btn('戻る', 'home', '', 'main')}`,
+`,
 
     odai() {
       const list = S.custom[S.kind];
-      return `<h1 tabindex="-1">お題を足す</h1>
+      return `${page('お題を足す')}
         ${seg('odaiKind', S.kind, [['jikaku', '自覚ある？'], ['bakudan', 'お題爆弾']])}
         <section class="paper"><p>${S.kind === 'jikaku' ? '「この中で一番、〇〇なのは？」の〇〇に入る言葉' : '1人1つずつ答えられるお題'}</p>
           <div class="edit" style="margin-top:8px"><input id="new-odai" maxlength="30" aria-label="新しいお題" placeholder="${S.kind === 'jikaku' ? '例：ゼミに遅刻しそう' : '例：大学にあるもの'}" autocomplete="off">${btn('足す', 'odaiAdd')}</div>
           ${list.map((t, i) => `<div class="row"><b>${esc(t)}</b>${btn('消す', 'odaiRemove', i)}</div>`).join('') || '<p class="small">まだありません。50個まで足せます。</p>'}</section>
-        <p class="small">人の見た目や、言われて傷つくことは避けてください。</p>
-        ${btn('戻る', 'home', '', 'main')}`;
+        <p class="small">人の見た目や、言われて傷つくことは避けてください。</p>`;
     },
 
     final() {
       const rank = ranking(), most = rank[0].lost;
-      return `<h1 tabindex="-1">今日の結果発表</h1>
-        <section class="paper"><p>${S.log.length}回遊んで、一番負けたのは</p><p class="big">${rank.filter(p => p.lost === most && most).map(p => esc(p.name)).join('、') || 'いません'}</p></section>
-        <section class="paper">${rank.map(p => `<div class="row"><b>${esc(p.name)}<br><span class="small">${title(p, rank)}</span></b>${tally(p.lost)}</div>`).join('')}</section>
-        <p class="big" style="font-size:20px;color:var(--gold)">帰る前に、全員で水を1杯どうぞ。</p>
-        ${btn(S.copied ? 'コピーしました' : '結果を送る', 'share', '', 'main')}${btn('戻る', 'home')}`;
+      return `${page('今日の結果発表')}
+        <section class="paper" style="text-align:center"><p>${S.log.length}回遊んで、一番負けたのは</p>
+          <div style="display:flex;justify-content:center;margin:12px 0 6px">${rank.filter(p => p.lost === most && most).slice(0, 4).map(p => face(p.id).replace('class="face"', 'class="face" style="width:72px;height:72px;margin:0 -4px"')).join('')}</div>
+          <p class="big">${rank.filter(p => p.lost === most && most).map(p => esc(p.name)).join('、') || 'いません'}</p></section>
+        <section class="paper">${rank.map(p => `<div class="row">${who(p.id, title(p, rank))}${tally(p.lost)}</div>`).join('')}</section>
+        <p class="water">${ico('glass')}帰る前に、全員で水を1杯どうぞ</p>
+        ${btn(S.copied ? 'コピーしました' : '結果を送る', 'share', '', 'main')}`;
     },
 
-    edit: () => `
-      <h1 tabindex="-1">参加者</h1><p>座っている順に並べてください。「お題爆弾」はこの順に回ります。</p>
-      <section class="paper">${S.players.map(p => `<div class="edit">
+    edit: () => `${bar('<h1 tabindex="-1">参加者</h1>', 'doneEdit', 'back', '戻る')}
+      <section class="paper"><div class="label">人数<div class="count">
+          <button class="btn" data-a="remove" data-v="${S.players.at(-1).id}" aria-label="1人減らす" ${S.players.length > 2 ? '' : 'disabled'}>−</button><b>${S.players.length}人</b>
+          <button class="btn" data-a="add" data-v="" aria-label="1人増やす" ${S.players.length < 12 ? '' : 'disabled'}>＋</button></div></div></section>
+      <section class="paper">${S.players.map(p => `<div class="edit">${face(p.id)}
         <input id="name-${p.id}" data-id="${p.id}" value="${esc(p.name)}" maxlength="10" aria-label="名前" autocomplete="off">
-        ${S.players.length > 2 ? btn('外す', 'remove', p.id) : ''}</div>`).join('')}
-        ${S.players.length < 12 ? btn('1人追加', 'add') : ''}</section>
-      ${btn('決定', 'doneEdit', '', 'main')}${btn('負けた回数を0に戻す', 'reset')}`,
+        ${S.players.length > 2 ? `<button class="out" data-a="remove" data-v="${p.id}" aria-label="${esc(p.name)}を外す">${ico('close')}</button>` : ''}</div>`).join('')}
+        <p class="small">座っている順に並べてください。「お題爆弾」はこの順に回ります。</p></section>
+      ${btn('決定', 'doneEdit', '', 'main')}<div class="links"><button class="link" data-a="reset" data-v="">負けた回数を0に戻す</button></div>`,
 
     rules() {
       const g = GAMES[S.g.game], enough = S.players.length >= g.min;
-      return `${head()}<div class="mid"><h1 tabindex="-1">${g.title}</h1>
-        <div class="paper"><ol>${g.rules.map(r => `<li>${r}</li>`).join('')}</ol></div></div>
+      return `${bar(`<h1 tabindex="-1">${g.title}</h1>`, 'home', 'back', '戻る')}<div class="rules" style="flex:1;display:grid;gap:14px;align-content:start">${sign(S.g.game)}
+        ${fact(g)}<div class="paper" style="padding-block:4px"><ol>${g.rules.map(r => `<li>${r}</li>`).join('')}</ol></div></div>
         ${enough ? btn(`${S.players.length}人ではじめる`, 'start', '', 'main')
           : `<p>このゲームは${g.min}人から遊べます。</p>${btn('参加者を追加', 'edit', '', 'main')}`}`;
     },
 
     // 秘密の画面の前に必ずはさみ、前の人に中身が見えないようにする
-    pass: () => `${head()}<div class="mid"><p>スマホを渡してください</p>
-      <h1 tabindex="-1" style="font-size:46px">${esc(S.players[S.g.turn].name)}</h1>
-      <p>ほかの人は画面を見ないでください。</p></div>${btn('受け取った', 'open', '', 'main')}`,
+    pass: () => `${head()}<div class="mid pass">${face(turn().id)}<div><h1 tabindex="-1">${esc(turn().name)}</h1><p>にスマホを渡してください</p></div>
+      <p class="small">${S.g.turn + 1}人目／${S.players.length}人　ほかの人は画面を見ないでください</p></div>${btn('受け取った', 'open', '', 'main')}`,
 
     vote: () => `${head()}<div class="mid"><div class="paper"><p>この中で一番</p><h1 tabindex="-1" class="big">${S.g.q}</h1><p>なのは？</p></div>
       ${names('vote', S.players.filter((_, i) => i !== S.g.turn))}</div>`,
     predict: () => `${head()}<div class="mid"><p>「${S.g.q}」で</p><h1 tabindex="-1">自分が1位に選ばれると思う？</h1>
-      <div class="grid">${btn('選ばれる', 'predict', 'yes')}${btn('選ばれない', 'predict', 'no')}</div></div>${btn('投票をやり直す', 'revote')}`,
+      <div class="grid">${btn('選ばれる', 'predict', 'yes')}${btn('選ばれない', 'predict', 'no')}</div></div><div class="links"><button class="link" data-a="revote" data-v="">投票をやり直す</button></div>`,
     jikakuReady: () => `${head()}<div class="mid"><h1 tabindex="-1">全員の投票が終わりました</h1><p>スマホを真ん中に置いて、みんなで見てください。</p></div>
       ${btn('結果を見る', 'jikakuResult', '', 'main')}`,
 
     ngShow() {
       const me = S.g.peek || S.players[S.g.turn].id;
       return `${head()}<div class="mid"><h1 tabindex="-1">ほかの人のNGワード</h1><div class="paper">${S.g.words.map(w =>
-        `<div class="row"><b>${nameOf(w.id)}</b><span class="ngw">${w.id === me ? '？（あなた）' : esc(w.word)}</span></div>`).join('')}</div>
+        `<div class="row">${who(w.id)}<span class="pop">${w.id === me ? '？（あなた）' : esc(w.word)}</span></div>`).join('')}</div>
         <p>声に出さないでください。後で見直せます。</p></div>${btn('隠す', 'ngSeen', '', 'main')}`;
     },
     ngReady: () => `${head()}<div class="mid"><h1 tabindex="-1">全員が確かめました</h1><p>ここから5分間、ふつうに話します。</p></div>${btn('会話をはじめる', 'ngTalk', '', 'main')}`,
@@ -387,25 +389,25 @@
       <div class="versus">${S.g.pair.map((t, i) => btn(t, 'choose', i)).join('')}</div></div>`,
     majorityReady: () => `${head()}<div class="mid"><h1 tabindex="-1">全員が選びました</h1><p>スマホを真ん中に置いて、みんなで見てください。</p></div>${btn('結果を見る', 'majorityResult', '', 'main')}`,
 
-    stopReady: () => `${head()}<div class="mid"><div class="paper"><p>目標</p><h1 tabindex="-1" class="big">${S.g.target}秒ちょうど</h1></div><p>次は<b>${esc(S.players[S.g.turn].name)}</b>です。押した瞬間から数えます。</p></div>${btn('数えはじめる', 'stopStart', '', 'main')}`,
-    stopRun: () => `${head()}<div class="mid"><p style="text-align:center">${esc(S.players[S.g.turn].name)}</p><h1 tabindex="-1" style="text-align:center">${S.g.target}秒だと思ったら</h1></div>
-      <button class="main" style="min-height:42vh;font-size:44px" data-a="stopNow" data-v="">止める</button>`,
+    stopReady: () => `${head()}<div class="mid"><div class="paper"><p>目標</p><h1 tabindex="-1" class="big">${S.g.target}秒ちょうど</h1></div><p><span class="turn">${face(turn().id)}次は${esc(turn().name)}</span></p><p class="small">押した瞬間から数えます。</p></div>${btn('数えはじめる', 'stopStart', '', 'main')}`,
+    stopRun: () => `${head()}<div class="mid"><p class="turn">${face(turn().id)}${esc(turn().name)}</p><h1 tabindex="-1">${S.g.target}秒だと思ったら</h1>
+      <button class="stop-btn pop" data-a="stopNow" data-v="">止める</button></div>`,
     stopDone: () => `${head()}<div class="mid"><h1 tabindex="-1">全員が終わりました</h1></div>${btn('結果を見る', 'stopResult', '', 'main')}`,
 
-    cards: () => `${head()}<div class="mid"><div class="paper" style="text-align:center"><p>めくる人</p><h1 tabindex="-1" class="big">${esc(S.players[S.g.turn].name)}</h1></div>
-      <div class="deck">${S.g.cards.map((open, i) => open ? '<div class="card open" aria-label="安全な札">○</div>'
+    cards: () => `${head()}<div class="mid"><h1 tabindex="-1" class="turn">${face(turn().id)}${esc(turn().name)}がめくる</h1>
+      <div class="deck">${S.g.cards.map((open, i) => open ? `<div class="card open" role="img" aria-label="安全な札">${ico('check')}</div>`
         : `<button class="card" data-a="flip" data-v="${i}" aria-label="${i + 1}枚目の札"></button>`).join('')}</div>
-      <p style="text-align:center">残り${S.g.cards.filter(c => !c).length}枚のうち、1枚がドクロ</p></div>`,
+      <p class="small">残り${S.g.cards.filter(c => !c).length}枚のうち、1枚がドクロ</p></div>`,
 
     bombReady: () => `${head()}<div class="mid"><div class="paper"><p>お題</p><h1 tabindex="-1" class="big">${S.g.q}</h1></div>
-      <p>最初は<b>${esc(S.players[S.g.turn].name)}</b>です。</p></div>${btn('点火する', 'light', '', 'main')}${btn('お題を変える', 'redraw')}`,
-    bomb: () => `<div class="paper" style="text-align:center"><p style="font-size:22px;font-weight:700">お題：${S.g.q}</p><h1 tabindex="-1" class="big">${esc(S.players[S.g.turn].name)}</h1></div>
-      <div class="mid">${BOMB}</div>
-      <button class="main" style="min-height:112px" data-a="passBomb">言えた！<br>${esc(S.players[(S.g.turn + 1) % S.players.length].name)}に渡す</button>`,
+      <p><span class="turn">${face(turn().id)}最初は${esc(turn().name)}</span></p></div>${btn('点火する', 'light', '', 'main')}${btn('お題を変える', 'redraw')}`,
+    bomb: () => `<div class="paper" style="text-align:center"><p class="big" style="font-size:22px">${S.g.q}</p><h1 tabindex="-1" class="turn" style="margin-top:8px;font-size:20px">${face(turn().id)}${esc(turn().name)}</h1></div>
+      <div class="mid">${ART.bomb}</div>
+      <button class="btn main huge" data-a="passBomb">言えた！<br>${esc(S.players[(S.g.turn + 1) % S.players.length].name)}に渡す</button>`,
 
     word() {
       const me = S.players[S.g.turn].id;
-      return `${head()}<div class="mid"><p>${nameOf(me)}の言葉</p><div class="paper"><h1 tabindex="-1" class="big" style="font-size:40px">${me === S.g.wolf ? S.g.odd : S.g.common}</h1></div>
+      return `${head()}<div class="mid"><p class="turn">${face(me)}${nameOf(me)}の言葉</p><div class="paper secret"><h1 tabindex="-1" class="big">${me === S.g.wolf ? S.g.odd : S.g.common}</h1></div>
         <p>声に出さずに覚えてください。</p></div>${btn('覚えたので隠す', 'seen', '', 'main')}`;
     },
     talkReady: () => `${head()}<div class="mid"><h1 tabindex="-1">全員が言葉を見ました</h1><p>自分の言葉について、ばれない程度に話しましょう。はじめは「食べる？」「よく行く？」のような広い質問がおすすめです。</p></div>
@@ -424,8 +426,8 @@
       if (g.game === 'jikaku') {
         title = g.losers.length ? '自覚なし！' : '全員、自覚あり';
         const max = g.counts[0].n;
-        detail = `<div class="paper votes"><p>一番「${g.q}」なのは</p>${g.counts.map(c =>
-          `<div class="v"><b>${nameOf(c.id)}</b><div>${c.n ? `<div class="bar" style="width:${c.n / max * 100}%"></div>` : ''}</div><span>${c.n}票</span></div>`).join('')}
+        detail = `<div class="paper"><p>一番「${g.q}」なのは</p>${g.counts.map(c =>
+          `<div class="vote">${face(c.id)}<b>${nameOf(c.id)}</b><i><i style="width:${c.n / max * 100}%"></i></i><span>${c.n}票</span></div>`).join('')}
           ${g.tops.length > 1 ? '<p class="small">同数なので全員1位です。</p>' : ''}</div>`;
       }
       if (g.game === 'bakudan') title = 'ドカーン！';
@@ -435,24 +437,26 @@
       }
       if (g.game === 'ng') {
         title = g.losers.length ? '言っちゃった！' : '全員、守りきった';
-        detail = `<div class="paper"><p>みんなのNGワード</p>${g.words.map(w => `<div class="row"><b>${nameOf(w.id)}</b><span class="ngw">${esc(w.word)}</span></div>`).join('')}</div>`;
+        detail = `<div class="paper"><p>みんなのNGワード</p>${g.words.map(w => `<div class="row">${who(w.id)}<span class="pop">${esc(w.word)}</span></div>`).join('')}</div>`;
       }
       if (g.game === 'majority') {
-        const who = v => g.picks.filter(p => p.v === v).map(p => nameOf(p.id));
-        title = g.losers.length ? '少数派、発見！' : who(0).length && who(1).length ? '引き分け' : '全員一致！';
-        detail = `<div class="paper">${g.pair.map((t, v) => `<div class="row"><b>${t}<br><span class="small">${who(v).join('、') || 'なし'}</span></b><span class="big">${who(v).length}</span></div>`).join('')}</div>`;
+        const side = v => g.picks.filter(p => p.v === v).map(p => nameOf(p.id));
+        title = g.losers.length ? '少数派、発見！' : side(0).length && side(1).length ? '引き分け' : '全員一致！';
+        detail = `<div class="paper">${g.pair.map((t, v) => `<div class="row versus-row"><span class="who"><span>${t}<span class="small">${side(v).join('、') || 'なし'}</span></span></span><span class="pop">${side(v).length}人</span></div>`).join('')}</div>`;
       }
       if (g.game === 'stop') {
         title = `目標は${g.target}秒`;
-        detail = `<div class="paper">${g.times.map(t => `<div class="row"><b>${nameOf(t.id)}</b><span class="ngw">${(t.ms / 1000).toFixed(2)}秒（${t.ms < g.target * 1000 ? '−' : '＋'}${Math.abs(t.ms / 1000 - g.target).toFixed(2)}）</span></div>`).join('')}</div>`;
+        detail = `<div class="paper">${g.times.map(t => `<div class="row">${who(t.id, `${t.ms < g.target * 1000 ? '−' : '＋'}${Math.abs(t.ms / 1000 - g.target).toFixed(2)}秒`)}<span class="pop">${(t.ms / 1000).toFixed(2)}秒</span></div>`).join('')}</div>`;
       }
       if (g.game === 'card') title = 'ドクロ！';
       const boom = g.fresh && (g.game === 'bakudan' || g.game === 'card') ? '<div class="boom" aria-hidden="true"></div>' : '';
-      return `${boom}${head()}<div class="mid"><h1 tabindex="-1" style="font-size:40px">${title}</h1>${detail}
-        ${g.losers.length ? `<div class="paper">${g.losers.map(l => `<div class="row"><b>${nameOf(l.id)}</b><span style="text-align:right">${l.text}</span></div>`).join('')}</div>` : '<p>今回は罰ゲームなしです。</p>'}
-        ${g.water ? '<p class="big" style="font-size:22px;color:var(--gold)">お冷タイム。全員で水を飲みましょう。</p>' : ''}</div>
-        ${btn('もう一回', 'start', '', 'main')}
-        <div class="grid">${btn('ゲームを選ぶ', 'home')}${btn('記録を取り消す', 'undo')}</div>`;
+      const art = g.game === 'card' ? ART.skull : '';
+      return `${boom}${head()}<div class="mid ${g.losers.length ? 'fail' : ''}">${art && `<div class="stamp">${art}</div>`}<h1 tabindex="-1">${title}</h1>
+        ${g.losers.length ? `<div class="paper lose"><p>罰ゲーム</p>${g.losers.map(l => `<div class="row">${who(l.id)}<span>${l.text}</span></div>`).join('')}</div>` : '<p>今回は罰ゲームなしです。</p>'}
+        ${detail}
+        ${g.water ? `<p class="water">${ico('glass')}お冷タイム。全員で水を飲みましょう</p>` : ''}</div>
+        ${btn('もう一回', 'start', '', 'main')}${btn('ゲームを選ぶ', 'home')}
+        <div class="links"><button class="link" data-a="undo" data-v="">この回の記録を取り消す</button></div>`;
     }
   };
 
@@ -473,6 +477,8 @@
   }
 
   function render() {
+    document.body.dataset.game = S.g?.game || ''; // 背景と帯の色をゲームに合わせる
+    document.body.dataset.screen = S.screen;
     app.innerHTML = screens[S.screen]();
     if (S.g) S.g.fresh = false;
     showClock();

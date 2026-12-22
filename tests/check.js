@@ -22,8 +22,8 @@ function boot(saved = {}) {
     querySelector: () => ({ focus() {}, classList: { toggle() {} } }),
   };
   class FakeDate extends Date { static now() { return now; } }
-  vm.runInNewContext(read('contact.js') + read('odai.js') + read('app.js'), {
-    document: { getElementById: id => id === 'app' ? app : id === 'new-odai' ? input : null },
+  vm.runInNewContext(read('contact.js') + read('odai.js') + read('art.js') + read('app.js'), {
+    document: { body: { dataset: {} }, getElementById: id => id === 'app' ? app : id === 'new-odai' ? input : null },
     localStorage: { getItem: k => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; } },
     window: {}, navigator: {}, scrollTo() {}, Date: FakeDate, setInterval: f => timers.push(f),
   });
@@ -64,7 +64,7 @@ const lost = g => g.state().players.map(p => p.lost);
   const g = boot();
   g.press('rules', 'wolf'); g.press('start');
   const words = [];
-  for (let i = 0; i < 4; i++) { g.press('open'); words.push(g.html().match(/font-size:40px">([^<]*)/)[1]); g.press('seen'); }
+  for (let i = 0; i < 4; i++) { g.press('open'); words.push(g.html().match(/secret"><h1[^>]*>([^<]*)/)[1]); g.press('seen'); }
   const odd = words.findIndex(w => words.filter(x => x === w).length === 1);
   assert(odd >= 0 && new Set(words).size === 2, 'ウルフは1人');
   g.press('talk'); g.press('accuse'); g.press('accused', odd + 1); g.press('guess', 'no');
@@ -85,9 +85,9 @@ const each = (g, work) => { for (let i = 0; i < 4; i++) work(i); };
 { // NGワード：自分の言葉だけは見えない。言った人が負け。見直しても自分の分は隠れる
   const g = boot();
   g.press('rules', 'ng'); g.press('start');
-  each(g, i => { g.press('open'); const rows = [...g.html().matchAll(/class="ngw">([^<]*)/g)].map(m => m[1]);
+  each(g, i => { g.press('open'); const rows = [...g.html().matchAll(/class="pop">([^<]*)/g)].map(m => m[1]);
     assert.equal(rows.length, 4); assert(rows[i].includes('あなた') && rows.filter(r => r.includes('あなた')).length === 1); g.press('ngSeen'); });
-  g.press('ngTalk'); g.press('ngPeek'); g.press('ngWho', 3); assert([...g.html().matchAll(/class="ngw">([^<]*)/g)][2][1].includes('あなた')); g.press('ngSeen');
+  g.press('ngTalk'); g.press('ngPeek'); g.press('ngWho', 3); assert([...g.html().matchAll(/class="pop">([^<]*)/g)][2][1].includes('あなた')); g.press('ngSeen');
   g.press('ngSaid', 2); assert.deepEqual(lost(g), [0, 1, 0, 0]);
 }
 for (const [picks, expected] of [[[0, 0, 0, 1], [0, 0, 0, 1]], [[0, 0, 1, 1], [0, 0, 0, 0]], [[1, 1, 1, 1], [0, 0, 0, 0]]]) { // 多数派
