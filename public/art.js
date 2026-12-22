@@ -37,6 +37,13 @@ const ART = (() => {
     card: `<path fill="#4a2a73" d="M0 0h320v160H0z"/><path d="M0 118q80-30 160-10t160-14v66H0z" fill="#3a1f5e"/>
       ${card(206, 92, -20, back)}${card(280, 92, 20, back)}${card(243, 82, 0, skull(0, 0, .62))}
       ${word('ドクロ', 16, 74, 50, 'Yusei Magic', '#fff', '#21122b')}${word('札', 54, 138, 62, 'Yusei Magic', '#ffb02e', '#21122b')}`,
+    itchi: `<path fill="#ffb81c" d="M0 0h320v160H0z"/>${rays(160, 80, '#ffc94a', 18)}
+      <g stroke="#4a2200" stroke-width="3.5" stroke-linejoin="round"><path d="M22 16h64q10 0 10 10v26q0 10-10 10H60l-12 14V62H22q-10 0-10-10V26q0-10 10-10z" fill="#fff"/><path d="M234 16h64q10 0 10 10v26q0 10-10 10h-26l-12 14V62h-26q-10 0-10-10V26q0-10 10-10z" fill="#fff"/><path d="M128 8h64q10 0 10 10v26q0 10-10 10h-20l-12 14-12-14h-20q-10 0-10-10V18q0-10 10-10z" fill="#fff"/></g>
+      <g fill="none" stroke="#e5392f" stroke-width="7"><circle cx="54" cy="39" r="12"/><circle cx="160" cy="31" r="12"/><circle cx="266" cy="39" r="12"/></g>
+      ${word('そろえて！', 164, 134, 58, 'Potta One', '#e5392f', '#fff', 'text-anchor="middle"')}`,
+    kashira: `<path fill="#2f8f4e" d="M0 0h320v160H0z"/><path d="M0 0h320v12H0zM0 148h320v12H0z" fill="#c98f4b"/><g stroke="#ffffff30" stroke-width="2"><path d="M12 60h296M12 104h296"/></g>
+      <g transform="translate(66 82) rotate(-7)"><rect x="-44" y="-50" width="88" height="100" rx="8" fill="#fff" stroke="#123d20" stroke-width="4"/>${word('あ', 0, 28, 76, 'Yusei Magic', '#e5392f', '#fff', 'text-anchor="middle"')}</g>
+      ${word('頭', 128, 76, 62, 'Yusei Magic', '#ffe95c', '#123d20')}${word('文字', 176, 134, 66, 'Yusei Magic', '#fff', '#123d20')}`,
     omakase: `<path fill="#e5392f" d="M0 0h320v160H0z"/><g fill="#d12c24">${[0, 1, 2, 3, 4, 5, 6, 7].map(i => `<circle cx="${i * 46}" cy="22" r="17"/><circle cx="${i * 46 + 23}" cy="140" r="17"/>`).join('')}</g>
       <g transform="translate(250 60) rotate(14)"><rect x="-29" y="-29" width="58" height="58" rx="12" fill="#fff"/><circle r="10" fill="#e5392f"/></g><g transform="translate(272 118) rotate(-12)"><rect x="-23" y="-23" width="46" height="46" rx="10" fill="#fff"/><g fill="#26262b"><circle cx="-10" cy="-10" r="4.5"/><circle cx="10" cy="10" r="4.5"/><circle cx="10" cy="-10" r="4.5"/><circle cx="-10" cy="10" r="4.5"/><circle r="4.5"/></g></g>
       ${word('おまかせ', 14, 102, 50, 'Potta One', '#fff', '#6e120d')}`

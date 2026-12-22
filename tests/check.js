@@ -70,6 +70,29 @@ const lost = g => g.state().players.map(p => p.lost);
   g.press('talk'); g.press('accuse'); g.press('accused', odd + 1); g.press('guess', 'no');
   assert.deepEqual(lost(g), [0, 1, 2, 3].map(i => +(i === odd)));
 }
+{ // ワードウルフの設定：6人なら2人にできる。分野を選ぶとその言葉だけが出る。同じ人ばかりにならない
+  const g = boot({ 'nomi-game-v1': JSON.stringify({ players: [1, 2, 3, 4, 5, 6].map(id => ({ id, name: 'p' + id, lost: 0, sips: 0 })) }) });
+  g.press('rules', 'wolf'); g.press('wolfN', 2); g.press('wolfCat', 'wolfFood'); g.press('wolfMin', 5);
+  const times = Array(6).fill(0), food = ODAI.wolfFood.flat();
+  for (let round = 0; round < 30; round++) {
+    g.press('start');
+    const words = [];
+    for (let i = 0; i < 6; i++) { g.press('open'); words.push(g.html().match(/secret"><h1[^>]*>([^<]*)/)[1]); g.press('seen'); }
+    const wolves = words.map((w, i) => i).filter(i => words.filter(x => x === words[i]).length === 2);
+    assert.equal(wolves.length, 2); assert(words.every(w => food.includes(w)));
+    wolves.forEach(i => times[i]++);
+    g.press('talk'); g.wait(290000); assert(!g.html().includes('data-a="picked"'));
+    if (round === 0) { g.press('accuse'); g.press('accused', wolves[1] + 1); g.press('guess', 'no'); assert.deepEqual(lost(g), [0, 1, 2, 3, 4, 5].map(i => +wolves.includes(i))); }
+  }
+  assert(Math.max(...times) - Math.min(...times) <= 8, 'ウルフが偏っている: ' + times);
+}
+for (const [game, who, expected] of [['itchi', [2, 3], [0, 1, 1, 0]], ['itchi', [], [0, 0, 0, 0]], ['itchi', [1, 2, 3, 4], [0, 0, 0, 0]], ['kashira', [4], [0, 0, 0, 1]]]) { // そろえて！と頭文字
+  const g = boot();
+  g.press('rules', game); g.press('start'); g.press('askChange'); g.press('ask'); g.wait(40000); g.press('askDone');
+  who.forEach(id => g.press('pick', id)); if (who.length) { g.press('pick', who[0]); g.press('pick', who[0]); }   // 押し間違いは、もう一度押せば外れる
+  g.press('picked'); assert.deepEqual(lost(g), expected, game);
+  g.press('start'); assert(g.html().includes('data-a="ask"'));
+}
 { // 一口が3回続くことはない
   const g = boot();
   g.press('penalty', 'sip');
@@ -123,4 +146,4 @@ for (const [picks, expected] of [[[0, 0, 0, 1], [0, 0, 0, 1]], [[0, 0, 1, 1], [0
   }
 }
 { const g = boot(); g.press('about'); assert(g.html().includes('保存するもの')); g.press('home'); assert(g.html().includes('お酒は20歳から')); }
-console.log(`OK お題 ${Object.values(ODAI).flat().length}件、ゲーム7本`);
+console.log(`OK お題 ${Object.values(ODAI).flat().length}件、ゲーム9本`);

@@ -16,11 +16,21 @@
     used: {},                             // 出したお題の番号。同じお題が続くのを防ぐ
     custom: { jikaku: [], bakudan: [] },  // 自分たちで足したお題
     log: [],                              // 今日の記録 [{ game, losers: [id] }]。結果発表で使う
+    wolf: { min: 3, n: 1, cat: 'all' },   // ワードウルフの設定：話し合いの分数、ウルフの人数、言葉の分野
+    wolfed: {},                           // だれが何回ウルフになったか。同じ人に偏らないようにするため
     kind: 'jikaku',                       // お題を足す画面で、どちらのゲームを開いているか
     g: null                               // 遊んでいるゲームの途中経過
   };
 
   const GAMES = {
+    itchi: { title: 'そろえて！', min: 2, info: '2人から|1分', rules: [
+      '「おでんの具といえば」のようなお題が出ます。相談はなしです。',
+      '10秒たったら、「せーの」で全員同時に答えを言います。',
+      '目標は全員一致。ほかの人とずれた答えを言った人が負けです。'] },
+    kashira: { title: '頭文字', min: 3, info: '3人から|3分', rules: [
+      '「か」から始まる「もらってうれしいもの」のように、頭文字とお題が出ます。',
+      '30秒で1つ考え、順番に発表します。ひねった答えも大歓迎です。',
+      '「せーの」で一番いいと思った答えの人を指さします。1票も入らなかった人が負けです。'] },
     jikaku: { title: '自覚ある？', min: 3, info: '3人から|3分', rules: [
       '「この中で一番〇〇なのは？」に、1人ずつ隠れて投票します。',
       '続けて「自分が1位になるか」も予想します。',
@@ -30,8 +40,8 @@
       '爆発までの時間は毎回変わり、画面には出ません。',
       '爆発したときに持っていた人が負けです。前の人と同じ答えは使えません。'] },
     wolf: { title: 'ワードウルフ', min: 3, info: '3人から|5分', rules: [
-      '1人ずつ言葉を見ます。1人だけ、少し違う言葉を持つ「ウルフ」がいます。',
-      '自分がウルフかどうかは分かりません。3分間、言葉について話して探ります。',
+      '1人ずつ言葉を見ます。少しだけ違う言葉を持つ「ウルフ」が混ざっています。',
+      '自分がウルフかどうかは分かりません。言葉について話して探ります。',
       '多数決でウルフを当てます。見つかったウルフも、みんなの言葉を当てれば逆転勝ちです。'] },
     ng: { title: 'NGワード', min: 3, info: '3人から|5分', rules: [
       '1人に1つずつ、言ってはいけない言葉があります。自分の言葉だけは見られません。',
@@ -69,10 +79,33 @@
     return list[i];
   }
 
+  // ワードウルフの言葉の分野。「おまかせ」は、言葉の多い分野ほど選ばれやすくする
+  const WOLF_CATS = { wolfFood: '食べもの', wolfPlace: '場所', wolfLife: '暮らし', wolfEvent: '行事と遊び' };
+  function drawWolf() {
+    if (S.wolf.cat !== 'all') return draw(S.wolf.cat);
+    const pool = Object.keys(WOLF_CATS).flatMap(k => ODAI[k].map(() => k));
+    return draw(pool[rand(pool.length)]);
+  }
+  // ウルフを選ぶ。なった回数が多い人ほど当たりにくいが、0にはならないので「さっきやったから違う」とは言い切れない
+  const wolfCount = () => (S.wolf.n === 2 && S.players.length >= 6 ? 2 : 1);
+  function pickWolves() {
+    const rest = [...S.players], got = [];
+    while (got.length < wolfCount()) {
+      const weight = rest.map(p => 1 / (1 + (S.wolfed[p.id] || 0)) ** 2);
+      let r = Math.random() * weight.reduce((a, b) => a + b);
+      const i = Math.max(0, weight.findIndex(w => (r -= w) < 0));
+      got.push(rest.splice(i, 1)[0].id);
+    }
+    got.forEach(id => { S.wolfed[id] = (S.wolfed[id] || 0) + 1; });
+    return got;
+  }
+  // 頭文字。答えが見つかりにくい「ぬ」「る」などは入れない
+  const KANA = [...'あいうえおかきくけこさしすせそたちつてとなにのはひふほまみむめもやゆよらりれわ'];
+
   // 名前と設定を端末に残す。保存できない環境でも遊べるように try で囲む
   function save() {
-    const { players, penalty, sound, used, rounds, custom, log, playedAt } = S;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ players, penalty, sound, used, rounds, custom, log, playedAt })); } catch {}
+    const { players, penalty, sound, used, rounds, custom, log, playedAt, wolf, wolfed } = S;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ players, penalty, sound, used, rounds, custom, log, playedAt, wolf, wolfed })); } catch {}
   }
 
   // 音はファイルを使わず、その場で波形を作って鳴らす
@@ -155,7 +188,10 @@
       S.players.push({ id, name: id + '番さん', lost: 0, sips: 0 });
     },
     remove(id) { if (S.players.length > 2) S.players = S.players.filter(p => p.id !== +id); },
-    reset() { S.players.forEach(p => { p.lost = 0; p.sips = 0; }); S.rounds = 0; S.log = []; },
+    reset() { S.players.forEach(p => { p.lost = 0; p.sips = 0; }); S.rounds = 0; S.log = []; S.wolfed = {}; },
+    wolfMin(v) { S.wolf.min = +v; },
+    wolfN(v) { S.wolf.n = +v; },
+    wolfCat(v) { S.wolf.cat = v; },
     doneEdit() {
       S.players.forEach(p => { p.name = p.name.trim() || p.id + '番さん'; });
       S.screen = 'home';
@@ -169,11 +205,13 @@
       if (game === 'jikaku') { S.g.q = esc(draw('jikaku')); S.g.votes = []; S.screen = 'pass'; }
       if (game === 'bakudan') { S.g.q = esc(draw('bakudan')); S.g.turn = rand(S.players.length); S.screen = 'bombReady'; }
       if (game === 'wolf') {
-        const pair = draw('wolf'), swap = rand(2);   // どちらの言葉がウルフ側になるかも毎回変える
+        const pair = drawWolf(), swap = rand(2);   // どちらの言葉がウルフ側になるかも毎回変える
         S.g.common = pair[swap]; S.g.odd = pair[1 - swap];
-        S.g.wolf = S.players[rand(S.players.length)].id;
+        S.g.wolves = pickWolves();
         S.screen = 'pass';
       }
+      if (game === 'itchi') { S.g.q = draw('itchi'); S.screen = 'askReady'; }
+      if (game === 'kashira') { S.g.q = draw('kashira'); S.g.kana = KANA[rand(KANA.length)]; S.screen = 'askReady'; }
       if (game === 'ng') { S.g.words = S.players.map(p => ({ id: p.id, word: draw('ng') })); S.screen = 'pass'; }
       if (game === 'majority') { S.g.pair = draw('futataku'); S.g.picks = []; S.screen = 'pass'; }
       if (game === 'stop') { S.g.target = 5 + rand(8); S.g.times = []; S.screen = 'stopReady'; }
@@ -183,6 +221,16 @@
       }
     },
     open() { S.screen = { jikaku: 'vote', wolf: 'word', ng: 'ngShow', majority: 'choose' }[S.g.game]; },
+
+    // そろえて！と頭文字。どちらも「考える → 一斉に言う → 負けた人を選ぶ」の順に進む
+    askChange() { S.g.q = draw(S.g.game); if (S.g.kana) S.g.kana = KANA[rand(KANA.length)]; },
+    ask() { unlockAudio(); S.g.until = Date.now() + (S.g.kana ? 30000 : 10000); S.g.picked = []; S.screen = 'think'; },
+    askDone() { S.screen = 'pick'; },
+    pick(id) { const at = S.g.picked.indexOf(+id); at < 0 ? S.g.picked.push(+id) : S.g.picked.splice(at, 1); },
+    picked() {
+      S.g.all = S.g.picked.length === S.players.length;   // 全員ばらばらなら、だれか1人のせいではないので引き分け
+      finish(S.g.all ? [] : S.g.picked);
+    },
 
     // NGワード
     ngSeen() { if (S.g.peek) { S.g.peek = null; S.screen = 'ngTalk'; } else nextPerson('ngReady'); },
@@ -250,16 +298,16 @@
 
     // ワードウルフ
     seen() { nextPerson('talkReady'); },
-    talk() { unlockAudio(); S.g.until = Date.now() + 180000; S.screen = 'talk'; },
+    talk() { unlockAudio(); S.g.until = Date.now() + S.wolf.min * 60000; S.screen = 'talk'; },
     more() { S.g.until = Math.max(S.g.until, Date.now()) + 60000; },
     accuse() { S.screen = 'accuse'; },
     accused(id) {
-      if (+id === S.g.wolf) S.screen = 'chance';
+      if (S.g.wolves.includes(+id)) { S.g.caught = +id; S.screen = 'chance'; }
       else { S.g.note = id === 'tie' ? '票が割れたので、ウルフの勝ち' : nameOf(+id) + 'はウルフではありませんでした'; wolfWins(); }
     },
     guess(v) {
       if (v === 'yes') { S.g.note = 'ウルフの逆転勝ち'; wolfWins(); }
-      else { S.g.note = 'みんなの勝ち'; finish([S.g.wolf]); }
+      else { S.g.note = 'みんなの勝ち'; finish(S.g.wolves); }
     },
 
     undo() {
@@ -269,7 +317,7 @@
       S.screen = 'home'; S.g = null;
     }
   };
-  function wolfWins() { finish(S.players.map(p => p.id).filter(id => id !== S.g.wolf)); }
+  function wolfWins() { finish(S.players.map(p => p.id).filter(id => !S.g.wolves.includes(id))); }
   // 次の人へ回す。全員が終わったら、指定した画面へ進む
   function nextPerson(after) {
     S.g.turn++;
@@ -296,6 +344,12 @@
   }
   const seg = (action, now, items) => `<div class="seg">${items.map(([v, t]) =>
     `<button data-a="${action}" data-v="${v}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
+
+  const wolfSettings = () => `<section class="paper settings"><p class="label">言葉の分野</p>
+        <div class="chips">${[['all', 'おまかせ'], ...Object.entries(WOLF_CATS)].map(([k, t]) => `<button data-a="wolfCat" data-v="${k}" aria-pressed="${S.wolf.cat === k}">${t}</button>`).join('')}</div>
+        <p class="label">話し合い</p>${seg('wolfMin', String(S.wolf.min), [['2', '2分'], ['3', '3分'], ['5', '5分']])}
+        ${S.players.length >= 6 ? `<p class="label">ウルフの人数</p>${seg('wolfN', String(wolfCount()), [['1', '1人'], ['2', '2人']])}` : ''}</section>`;
+  const topic = () => `<div class="paper topic">${S.g.kana ? `<b class="kana">${S.g.kana}</b><p>から始まる</p>` : ''}<h1 tabindex="-1" class="big">${S.g.q}</h1></div>`;
 
   // ---------- 画面ごとのHTML ----------
   const screens = {
@@ -358,7 +412,7 @@
     rules() {
       const g = GAMES[S.g.game], enough = S.players.length >= g.min;
       return `${bar(`<h1 tabindex="-1">${g.title}</h1>`, 'home', 'back', '戻る')}<div class="rules" style="flex:1;display:grid;gap:14px;align-content:start">${sign(S.g.game)}
-        ${fact(g)}<div class="paper" style="padding-block:4px"><ol>${g.rules.map(r => `<li>${r}</li>`).join('')}</ol></div></div>
+        ${fact(g)}<div class="paper" style="padding-block:4px"><ol>${g.rules.map(r => `<li>${r}</li>`).join('')}</ol></div>${S.g.game === 'wolf' ? wolfSettings() : ''}</div>
         ${enough ? btn(`${S.players.length}人ではじめる`, 'start', '', 'main')
           : `<p>このゲームは${g.min}人から遊べます。</p>${btn('参加者を追加', 'edit', '', 'main')}`}`;
     },
@@ -399,6 +453,15 @@
         : `<button class="card" data-a="flip" data-v="${i}" aria-label="${i + 1}枚目の札"></button>`).join('')}</div>
       <p class="small">残り${S.g.cards.filter(c => !c).length}枚のうち、1枚がドクロ</p></div>`,
 
+    askReady: () => `${head()}<div class="mid">${topic()}<p>${S.g.kana ? '30秒で答えを1つ考えます。口に出さないでください。' : '相談はなし。みんなが言いそうな答えを考えます。'}</p></div>
+      ${btn('はじめる', 'ask', '', 'main')}${btn('お題を変える', 'askChange')}`,
+    think: () => `${head()}<div class="mid">${topic()}<div class="clock" id="clock" data-end="${S.g.kana ? '発表！' : 'せーの！'}"></div></div>
+      ${btn(S.g.kana ? '全員、発表した' : '全員、言った', 'askDone', '', 'main')}`,
+    pick: () => `${head()}<div class="mid"><h1 tabindex="-1">${S.g.kana ? '1票も入らなかったのは？' : 'ずれた答えを言ったのは？'}</h1>
+      <p>${S.g.kana ? '「せーの」で、一番いいと思った答えの人を指さします。自分はさせません。' : '一番多かった答えと違う人を、全員押してください。'}</p>
+      <div class="grid faces">${S.players.map(p => `<button class="btn" data-a="pick" data-v="${p.id}" aria-pressed="${S.g.picked.includes(p.id)}">${face(p.id)}<span>${esc(p.name)}</span></button>`).join('')}</div></div>
+      ${btn(S.g.picked.length ? `この${S.g.picked.length}人で決定` : S.g.kana ? '全員に票が入った' : '全員そろった！', 'picked', '', 'main')}`,
+
     bombReady: () => `${head()}<div class="mid"><div class="paper"><p>お題</p><h1 tabindex="-1" class="big">${S.g.q}</h1></div>
       <p><span class="turn">${face(turn().id)}最初は${esc(turn().name)}</span></p></div>${btn('点火する', 'light', '', 'main')}${btn('お題を変える', 'redraw')}`,
     bomb: () => `<div class="paper" style="text-align:center"><p class="big" style="font-size:22px">${S.g.q}</p><h1 tabindex="-1" class="turn" style="margin-top:8px;font-size:20px">${face(turn().id)}${esc(turn().name)}</h1></div>
@@ -407,17 +470,18 @@
 
     word() {
       const me = S.players[S.g.turn].id;
-      return `${head()}<div class="mid"><p class="turn">${face(me)}${nameOf(me)}の言葉</p><div class="paper secret"><h1 tabindex="-1" class="big">${me === S.g.wolf ? S.g.odd : S.g.common}</h1></div>
+      return `${head()}<div class="mid"><p class="turn">${face(me)}${nameOf(me)}の言葉</p><div class="paper secret"><h1 tabindex="-1" class="big">${S.g.wolves.includes(me) ? S.g.odd : S.g.common}</h1></div>
         <p>声に出さずに覚えてください。</p></div>${btn('覚えたので隠す', 'seen', '', 'main')}`;
     },
     talkReady: () => `${head()}<div class="mid"><h1 tabindex="-1">全員が言葉を見ました</h1><p>自分の言葉について、ばれない程度に話しましょう。はじめは「食べる？」「よく行く？」のような広い質問がおすすめです。</p></div>
       ${btn('話し合いをはじめる', 'talk', '', 'main')}`,
-    talk: () => `${head()}<div class="mid"><h1 tabindex="-1" style="text-align:center">ウルフは誰？</h1><div class="clock" id="clock"></div></div>
-      ${btn('投票へ進む', 'accuse', '', 'main')}${btn('1分延長', 'more')}`,
-    accuse: () => `${head()}<div class="mid"><h1 tabindex="-1">「せーの」で指をさす</h1><p>一番多くさされた人を選んでください。</p>
+    talk: () => `${head()}<div class="mid"><h1 tabindex="-1" style="text-align:center">${S.g.wolves.length > 1 ? '2人のウルフは誰？' : 'ウルフは誰？'}</h1><div class="clock" id="clock"></div></div>
+      ${btn('投票へ進む', 'accuse', '', 'main')}${btn('1分延長', 'more')}
+      <div class="links"><button class="link" data-a="start" data-v="">言葉を変えてやり直す</button></div>`,
+    accuse: () => `${head()}<div class="mid"><h1 tabindex="-1">「せーの」で指をさす</h1><p>一番多くさされた人を選んでください。${S.g.wolves.length > 1 ? 'ウルフを1人でも当てれば成功です。' : ''}</p>
       ${names('accused', S.players)}${btn('同数で決まらない', 'accused', 'tie')}</div>`,
-    chance: () => `${head()}<div class="mid"><h1 tabindex="-1">${nameOf(S.g.wolf)}がウルフ！</h1>
-      <p>ウルフは、みんなの言葉が何だったか1回だけ答えてください。当たれば逆転勝ちです。</p>
+    chance: () => `${head()}<div class="mid"><h1 tabindex="-1">${nameOf(S.g.caught)}がウルフ！</h1>
+      <p>${S.g.wolves.length > 1 ? 'もう1人のウルフは、まだ名乗らないでください。見つかった' : ''}ウルフは、みんなの言葉が何だったか1回だけ答えてください。当たれば逆転勝ちです。</p>
       <div class="grid">${btn('当たった', 'guess', 'yes')}${btn('外れた', 'guess', 'no')}</div></div>`,
 
     result() {
@@ -431,9 +495,12 @@
           ${g.tops.length > 1 ? '<p class="small">同数なので全員1位です。</p>' : ''}</div>`;
       }
       if (g.game === 'bakudan') title = 'ドカーン！';
+      if (g.game === 'itchi') title = g.all ? '見事にばらばら' : g.losers.length ? 'そろわなかった！' : '全員一致！';
+      if (g.game === 'kashira') title = g.all ? '全員0票？' : g.losers.length ? '票が入らなかった！' : '全員、好評';
+      if (g.game === 'itchi' || g.game === 'kashira') detail = `<p>お題：${g.kana ? `「${g.kana}」から始まる` : ''}${g.q}</p>`;
       if (g.game === 'wolf') {
         title = g.note;
-        detail = `<div class="paper"><p>みんなの言葉</p><p class="big">${g.common}</p><p style="margin-top:10px">ウルフ（${nameOf(g.wolf)}）の言葉</p><p class="big">${g.odd}</p></div>`;
+        detail = `<div class="paper"><p>みんなの言葉</p><p class="big">${g.common}</p><p style="margin-top:10px">ウルフ（${g.wolves.map(nameOf).join('、')}）の言葉</p><p class="big">${g.odd}</p></div>`;
       }
       if (g.game === 'ng') {
         title = g.losers.length ? '言っちゃった！' : '全員、守りきった';
@@ -490,13 +557,18 @@
     const el = document.getElementById('clock');
     if (!el) return;
     const sec = Math.max(0, Math.ceil((S.g.until - Date.now()) / 1000));
-    el.textContent = sec ? Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') : '時間です';
-    if (!sec && !S.g.rang) { S.g.rang = true; beep(880, .8, 'triangle'); }
+    el.textContent = sec ? (el.dataset.end ? sec : Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')) : el.dataset.end || '時間です';
+    el.classList.toggle('hurry', sec <= 10);
+    if (!sec && !S.g.rang) {
+      S.g.rang = true;
+      beep(880, .8, 'triangle');
+      try { navigator.vibrate?.([200, 100, 200, 100, 400]); } catch {}  // 店がうるさくて音が聞こえなくても気付けるように
+    }
     if (sec) S.g.rang = false;
   }
   let nextTick = 0;
   setInterval(() => {
-    if (S.screen === 'talk' || S.screen === 'ngTalk') showClock();
+    if (S.screen === 'talk' || S.screen === 'ngTalk' || S.screen === 'think') showClock();
     if (S.screen !== 'bomb') return;
     const now = Date.now(), past = (now - S.g.from) / (S.g.until - S.g.from); // 0=点火直後、1=爆発
     if (now >= S.g.until) {

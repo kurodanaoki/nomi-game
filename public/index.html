@@ -6,12 +6,12 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
 <title>飲みゲーまとめ</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="スマホ1台を回して遊ぶ、飲み会用のゲーム7本。お酒は20歳から。ソフトドリンクでも遊べます。">
+<meta name="description" content="スマホ1台を回して遊ぶ、飲み会用のゲーム9本。お酒は20歳から。ソフトドリンクでも遊べます。">
 <meta name="theme-color" content="#d8352b">
 <!-- LINEなどで送ったときの紹介。URLは tools/set-url.mjs で書き込む -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="飲みゲーまとめ">
-<meta property="og:description" content="スマホ1台を回して遊ぶ、飲み会用のゲーム7本。登録なし、無料。ソフトドリンクでも遊べます。">
+<meta property="og:description" content="スマホ1台を回して遊ぶ、飲み会用のゲーム9本。登録なし、無料。ソフトドリンクでも遊べます。">
 <meta property="og:url" content="https://kurodanaoki.github.io/nomi-game/">
 <meta property="og:image" content="https://kurodanaoki.github.io/nomi-game/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -19,12 +19,12 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
 <!-- 看板の題字の書体。text= で、使う文字だけを受け取る -->
-<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Potta+One&family=Reggae+One&family=Yusei+Magic&display=swap&text=GN%E3%81%82%E3%81%8A%E3%81%8B%E3%81%9B%E3%81%BE%E3%82%8B%E3%82%A6%E3%82%AF%E3%83%89%E3%83%95%E3%83%AB%E3%83%AD%E3%83%AF%E3%83%BC%E5%BC%BE%E6%9C%AD%E7%88%86%E8%87%AA%E8%A6%9A%E9%A1%8C%EF%BC%9F" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Potta+One&family=Reggae+One&family=Yusei+Magic&display=swap&text=%E3%81%9D%E3%82%8D%E3%81%88%E3%81%A6%EF%BC%81%E9%A0%AD%E6%96%87%E5%AD%97GN%E3%81%82%E3%81%8A%E3%81%8B%E3%81%9B%E3%81%BE%E3%82%8B%E3%82%A6%E3%82%AF%E3%83%89%E3%83%95%E3%83%AB%E3%83%AD%E3%83%AF%E3%83%BC%E5%BC%BE%E6%9C%AD%E7%88%86%E8%87%AA%E8%A6%9A%E9%A1%8C%EF%BC%9F" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&display=swap" rel="stylesheet">
 <style>
 /* 紙の地に、色の違うゲームの看板を並べる。遊んでいる間は、上の帯と背景がそのゲームの色になる */
 :root{color-scheme:light;--bg:#f7f1e6;--paper:#fff;--ink:#2a211d;--sub:#6f625a;--line:#e6dccd;--red:#d8352b;--deep:#a8231b;--theme:#d8352b;--wash:#f7f1e6}
-body[data-game=jikaku]{--theme:#b8305c;--wash:#fdeaf0}body[data-game=bakudan]{--theme:#b04a08;--wash:#fff0dd}body[data-game=wolf]{--theme:#1d2b5c;--wash:#e8ecf8}body[data-game=ng]{--theme:#2a211d;--wash:#fff6cf}body[data-game=majority]{--theme:#1f5fb4;--wash:#e8f1fc}body[data-game=stop]{--theme:#0b7065;--wash:#e2f5f1}body[data-game=card]{--theme:#4a2a73;--wash:#f0eaf7}
+body[data-game=jikaku]{--theme:#b8305c;--wash:#fdeaf0}body[data-game=bakudan]{--theme:#b04a08;--wash:#fff0dd}body[data-game=wolf]{--theme:#1d2b5c;--wash:#e8ecf8}body[data-game=ng]{--theme:#2a211d;--wash:#fff6cf}body[data-game=majority]{--theme:#1f5fb4;--wash:#e8f1fc}body[data-game=stop]{--theme:#0b7065;--wash:#e2f5f1}body[data-game=card]{--theme:#4a2a73;--wash:#f0eaf7}body[data-game=itchi]{--theme:#8f5200;--wash:#fff3d6}body[data-game=kashira]{--theme:#1f6b3a;--wash:#e8f5e4}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--wash);color:var(--ink);font:400 16px/1.65 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","BIZ UDPGothic",Meiryo,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
@@ -69,12 +69,16 @@ svg{display:block;flex:none}.ico{width:22px;height:22px;fill:none;stroke:current
 input{width:100%;height:48px;border:1.5px solid #b9a994;border-radius:10px;background:#fff;padding:0 12px;font-size:16px}
 .edit{display:flex;align-items:center;gap:10px;margin-bottom:8px}.edit .btn{flex:none}.out{display:grid;place-items:center;flex:none;width:44px;height:44px;color:var(--sub)}
 /* 遊んでいる間 */
-.mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;text-align:center}.mid .paper .row,.mid .who{text-align:left}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;text-align:center}.mid .paper .row,.mid .who{text-align:left}.mid p{text-wrap:balance;word-break:auto-phrase}
 .pass .face{width:min(46vw,190px);height:auto;margin:auto}.pass h1{font-size:34px}
 .turn{display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:700}.turn .face{width:44px;height:44px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid.faces .btn{display:grid;grid-template-columns:40px 1fr;align-items:center;gap:8px;min-height:62px;padding:8px 10px;text-align:left;overflow-wrap:anywhere;line-height:1.35}
+.faces [aria-pressed=true]{border-color:var(--red);background:#fde3e0;box-shadow:inset 0 0 0 1.5px var(--red)}
+.settings{display:grid;gap:8px}.settings .label:not(:first-child){margin-top:8px}.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:44px;padding:0 14px;border:1.5px solid #d3c6b4;border-radius:22px;font-size:14px;font-weight:700}.chips [aria-pressed=true]{border-color:var(--theme);background:var(--theme);color:#fff}
+.topic{padding:28px 16px}.kana{display:block;width:1.5em;margin:0 auto 8px;border-radius:50%;background:var(--theme);color:#fff;font:400 72px/1.5 "Mochiy Pop One","Hiragino Sans",sans-serif}
 .secret{padding:34px 16px}.secret .big{font-size:36px}
 .clock{font:700 74px/1.1 -apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.clock.hurry{color:var(--red)}
 .bomb{width:min(64vw,34vh,260px);margin:auto;display:block;animation:shake .5s infinite}.bomb.hot{animation-duration:.18s}
 @keyframes shake{0%,100%{rotate:-2deg}50%{rotate:2deg}}
 body[data-screen=bomb]{background:#f07d1a}body[data-screen=bomb] #app{padding-top:16px}
