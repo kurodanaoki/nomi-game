@@ -2,16 +2,18 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<!-- ここに書いていない場所の部品は読み込まない、という安全設定 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
 <title>飲みゲーまとめ</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="スマホ1台を回して遊ぶ、飲み会用のゲーム3本。お酒は20歳から。ソフトドリンクでも遊べます。">
+<meta name="description" content="スマホ1台を回して遊ぶ、飲み会用のゲーム7本。お酒は20歳から。ソフトドリンクでも遊べます。">
 <meta name="theme-color" content="#c4281c">
 <!-- LINEなどで送ったときの紹介。URLは tools/set-url.mjs で書き込む -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="飲みゲーまとめ">
-<meta property="og:description" content="スマホ1台を回して遊ぶ、飲み会用のゲーム3本。登録なし、無料。ソフトドリンクでも遊べます。">
-<meta property="og:url" content="/">
-<meta property="og:image" content="/og.png">
+<meta property="og:description" content="スマホ1台を回して遊ぶ、飲み会用のゲーム7本。登録なし、無料。ソフトドリンクでも遊べます。">
+<meta property="og:url" content="https://kurodanaoki.github.io/nomi-game/">
+<meta property="og:image" content="https://kurodanaoki.github.io/nomi-game/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -37,14 +39,14 @@ button:active{transform:translateY(2px)}
 .paper{background:var(--paper);color:var(--ink);border-radius:4px;padding:20px;box-shadow:0 5px 0 var(--deep)}
 .paper .big{font-size:30px}
 /* 入口：のれん棒に下がる短冊 */
-.rail{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-top:26px}
+.rail{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-top:26px}
 .rail::before{content:"";position:absolute;top:8px;left:-16px;right:-16px;height:12px;background:#4a1a0c;box-shadow:0 4px 0 var(--deep)}
-.slip{position:relative;height:min(50vh,350px);min-height:290px;padding:22px 6px 12px;border-radius:2px;background:var(--paper);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:space-between;box-shadow:0 6px 0 var(--deep);transform-origin:50% -10px}
+.slip{position:relative;height:226px;padding:18px 3px 10px;border-radius:2px;background:var(--paper);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:space-between;box-shadow:0 6px 0 var(--deep);transform-origin:50% -10px}
 .slip::before{content:"";position:absolute;top:-10px;width:4px;height:20px;background:var(--ink)}
-.slip b{writing-mode:vertical-rl;font:400 clamp(27px,8.4vw,38px)/1.1 "Dela Gothic One","Hiragino Sans",sans-serif;letter-spacing:.04em}
-.slip span{font-size:13px;line-height:1.4}
+.slip b{writing-mode:vertical-rl;font:400 clamp(22px,6.4vw,30px)/1.1 "Dela Gothic One","Hiragino Sans",sans-serif;letter-spacing:.02em;text-orientation:upright}
+.slip span{font-size:12px;line-height:1.35}.slip.any{background:var(--ink);color:var(--gold)}
 .slip:nth-child(1){background:var(--gold)}
-.slip:nth-child(1){rotate:-1deg}.slip:nth-child(3){rotate:1deg}
+.slip:nth-child(1){rotate:-1deg}.slip:nth-child(3){rotate:1deg}.rail+.rail .slip:nth-child(1){background:var(--paper)}
 /* 参加者と負けの「正」の字 */
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #1c121033}
 .row:first-of-type{border:0}.row b{overflow-wrap:anywhere}
@@ -67,7 +69,16 @@ a{color:inherit}h2+p{margin-top:6px}section.paper+section.paper{margin-top:0}
 .bar{height:16px;background:var(--red);min-width:4px}
 .votes div.v{display:grid;grid-template-columns:6em 1fr 3em;gap:8px;align-items:center;padding:5px 0}
 .votes b{overflow-wrap:anywhere;line-height:1.3}
-@media(prefers-reduced-motion:reduce){.bomb{animation:none}}
+.wide{width:100%}.grid.two button{background:var(--deep);color:var(--paper)}
+.ngw{font-weight:700;text-align:right}
+.versus{display:grid;gap:14px}.versus button{min-height:20vh;font:400 28px/1.3 "Dela Gothic One",sans-serif;background:var(--paper);color:var(--ink)}.versus button:first-child{background:var(--gold)}
+.deck{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.card{aspect-ratio:5/7;min-height:0;padding:0;border-radius:8px;background:repeating-linear-gradient(45deg,var(--gold) 0 8px,#e8a800 8px 16px);border:4px solid var(--paper)}
+.card.open{background:var(--paper);color:var(--red);display:grid;place-items:center;font-size:30px;font-weight:700;opacity:.55}
+.boom{position:fixed;inset:0;z-index:5;pointer-events:none;background:radial-gradient(circle,#fff 0 12%,var(--gold) 34%,#ff7a1a 60%,var(--ink));animation:boom .8s ease-out forwards}
+@keyframes boom{0%{opacity:1;transform:scale(.2)}30%{opacity:1;transform:scale(1.4)}100%{opacity:0;transform:scale(1.8);visibility:hidden}}
+@media(prefers-reduced-motion:reduce){.bomb{animation:none}.boom{display:none}}
+h1,h2,.big,.versus button{word-break:auto-phrase}
 </style>
 </head>
 <body>
@@ -75,5 +86,6 @@ a{color:inherit}h2+p{margin-top:6px}section.paper+section.paper{margin-top:0}
 <script src="contact.js"></script>
 <script src="odai.js"></script>
 <script src="app.js"></script>
+<script src="pwa.js"></script>
 </body>
 </html>

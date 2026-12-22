@@ -2,7 +2,7 @@
   "name": "飲みゲーまとめ",
   "short_name": "飲みゲー",
   "lang": "ja",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#c4281c",
   "theme_color": "#c4281c",

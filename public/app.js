@@ -12,7 +12,10 @@
     penalty: 'sip',                       // 罰ゲーム：sip=一口 / neta=ひとネタ / mix=おまかせ
     sound: true,
     rounds: 0,                            // 遊んだ回数。お冷タイムの判定に使う
-    used: { jikaku: [], bakudan: [], wolf: [] }, // 出したお題の番号。同じお題が続くのを防ぐ
+    used: {},                             // 出したお題の番号。同じお題が続くのを防ぐ
+    custom: { jikaku: [], bakudan: [] },  // 自分たちで足したお題
+    log: [],                              // 今日の記録 [{ game, losers: [id] }]。結果発表で使う
+    kind: 'jikaku',                       // お題を足す画面で、どちらのゲームを開いているか
     g: null                               // 遊んでいるゲームの途中経過
   };
 
@@ -28,7 +31,23 @@
     wolf: { title: 'ワードウルフ', min: 3, info: '3人から\n約5分', rules: [
       '1人ずつ言葉を見ます。1人だけ、少し違う言葉を持つ「ウルフ」がいます。',
       '自分がウルフかどうかは分かりません。3分間、言葉について話して探ります。',
-      '多数決でウルフを当てます。見つかったウルフも、みんなの言葉を当てれば逆転勝ちです。'] }
+      '多数決でウルフを当てます。見つかったウルフも、みんなの言葉を当てれば逆転勝ちです。'] },
+    ng: { title: 'NGワード', min: 3, info: '3人から\n約5分', rules: [
+      '1人に1つずつ、言ってはいけない言葉があります。自分の言葉だけは見られません。',
+      'スマホを回して、ほかの人の言葉を確かめてから、5分間ふつうに話します。',
+      '自分のNGワードを言ってしまった人が負けです。相手に言わせる質問をしましょう。'] },
+    majority: { title: '多数派', min: 3, info: '3人から\n約2分', rules: [
+      '二択のどちらかを、1人ずつ隠れて選びます。',
+      '自分の好みではなく「みんながどちらを選ぶか」を考えるのがこつです。',
+      '少なかった方を選んだ人が負けです。同数か全員一致なら、だれも負けません。'] },
+    stop: { title: 'ピタリ止め', min: 2, info: '2人から\n約2分', rules: [
+      '決められた秒数ちょうどだと思ったところで、ボタンを押して止めます。',
+      '時計は画面に出ません。結果は全員が終わってから発表します。',
+      '一番ずれていた人が負けです。待っている人は、話しかけて邪魔してもかまいません。'] },
+    card: { title: 'ドクロ札', min: 2, info: '2人から\n約1分', rules: [
+      '伏せた札を、順番に1枚ずつめくります。',
+      '1枚だけドクロが混ざっています。',
+      'ドクロをめくった人が負けです。考えることがないので、疲れてきたころに向いています。'] }
   };
 
   // ---------- 小さな道具 ----------
@@ -40,7 +59,8 @@
 
   // まだ出していないお題を1つ選ぶ。全部出し切ったら最初に戻る
   function draw(kind) {
-    const list = ODAI[kind];
+    const list = ODAI[kind].concat(S.custom[kind] || []);
+    S.used[kind] = S.used[kind] || [];
     let rest = list.map((_, i) => i).filter(i => !S.used[kind].includes(i));
     if (!rest.length) { S.used[kind] = []; rest = list.map((_, i) => i); }
     const i = rest[rand(rest.length)];
@@ -50,8 +70,8 @@
 
   // 名前と設定を端末に残す。保存できない環境でも遊べるように try で囲む
   function save() {
-    const { players, penalty, sound, used, rounds } = S;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ players, penalty, sound, used, rounds })); } catch {}
+    const { players, penalty, sound, used, rounds, custom, log } = S;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ players, penalty, sound, used, rounds, custom, log })); } catch {}
   }
 
   // 音はファイルを使わず、その場で波形を作って鳴らす
@@ -65,6 +85,15 @@
     o.type = type; o.frequency.setValueAtTime(freq, t);
     v.gain.setValueAtTime(.2, t); v.gain.exponentialRampToValueAtTime(.001, t + sec);
     o.connect(v).connect(audio.destination); o.start(t); o.stop(t + sec);
+  }
+
+  // 遊んでいる間に画面が暗くならないようにする。対応していない端末では何もしない
+  let awake = null;
+  async function keepAwake(on) {
+    try {
+      if (on && !awake) { awake = await navigator.wakeLock.request('screen'); awake.addEventListener('release', () => { awake = null; }); }
+      if (!on && awake) awake.release();
+    } catch {}
   }
 
   // ---------- 勝敗と罰ゲーム ----------
@@ -83,15 +112,40 @@
     });
     // 負けなかった人は「続けて一口」の数を0に戻す
     S.players.forEach(p => { if (!losers.includes(p.id)) p.sips = 0; });
+    S.log.push({ game: S.g.game, losers });
     S.g.water = S.rounds % 4 === 0;
+    S.g.fresh = true;                     // 爆発の演出を1回だけ出すための印
     S.screen = 'result';
   }
 
   // ---------- ボタンを押したときの処理 ----------
   const actions = {
-    home() { S.screen = 'home'; S.g = null; },
+    home() { S.screen = 'home'; S.g = null; keepAwake(false); },
     edit() { S.screen = 'edit'; },
     about() { S.screen = 'about'; },
+    final() { S.screen = 'final'; },
+    share() {
+      const text = finalText();
+      if (navigator.share) navigator.share({ text }).catch(() => {});
+      else navigator.clipboard?.writeText(text).then(() => { S.copied = true; render(); S.copied = false; }).catch(() => {});
+    },
+
+    // 自分たちのお題
+    odai() { S.screen = 'odai'; },
+    odaiKind(v) { S.kind = v; },
+    odaiAdd() {
+      const box = document.getElementById('new-odai'), text = box.value.trim().slice(0, 30);
+      const list = S.custom[S.kind];
+      if (text && list.length < 50 && !list.includes(text) && !ODAI[S.kind].includes(text)) list.push(text);
+    },
+    odaiRemove(i) { S.custom[S.kind].splice(+i, 1); S.used[S.kind] = []; },
+
+    // 参加人数で遊べるゲームから、直前と違うものを1つ選ぶ
+    omakase() {
+      const last = S.log.at(-1)?.game;
+      const able = Object.keys(GAMES).filter(k => S.players.length >= GAMES[k].min && k !== last);
+      actions.rules(able[rand(able.length)]);
+    },
     penalty(v) { S.penalty = v; },
     sound() { S.sound = !S.sound; unlockAudio(); },
     add() {
@@ -99,7 +153,7 @@
       S.players.push({ id, name: id + '番さん', lost: 0, sips: 0 });
     },
     remove(id) { if (S.players.length > 2) S.players = S.players.filter(p => p.id !== +id); },
-    reset() { S.players.forEach(p => { p.lost = 0; p.sips = 0; }); S.rounds = 0; },
+    reset() { S.players.forEach(p => { p.lost = 0; p.sips = 0; }); S.rounds = 0; S.log = []; },
     doneEdit() {
       S.players.forEach(p => { p.name = p.name.trim() || p.id + '番さん'; });
       S.screen = 'home';
@@ -108,17 +162,63 @@
     start() {
       const game = S.g.game;
       unlockAudio();
+      keepAwake(true);
       S.g = { game, turn: 0 };            // turn = 今スマホを持つ人が何番目か
-      if (game === 'jikaku') { S.g.q = draw('jikaku'); S.g.votes = []; S.screen = 'pass'; }
-      if (game === 'bakudan') { S.g.q = draw('bakudan'); S.g.turn = rand(S.players.length); S.screen = 'bombReady'; }
+      if (game === 'jikaku') { S.g.q = esc(draw('jikaku')); S.g.votes = []; S.screen = 'pass'; }
+      if (game === 'bakudan') { S.g.q = esc(draw('bakudan')); S.g.turn = rand(S.players.length); S.screen = 'bombReady'; }
       if (game === 'wolf') {
         const pair = draw('wolf'), swap = rand(2);   // どちらの言葉がウルフ側になるかも毎回変える
         S.g.common = pair[swap]; S.g.odd = pair[1 - swap];
         S.g.wolf = S.players[rand(S.players.length)].id;
         S.screen = 'pass';
       }
+      if (game === 'ng') { S.g.words = S.players.map(p => ({ id: p.id, word: draw('ng') })); S.screen = 'pass'; }
+      if (game === 'majority') { S.g.pair = draw('futataku'); S.g.picks = []; S.screen = 'pass'; }
+      if (game === 'stop') { S.g.target = 5 + rand(8); S.g.times = []; S.screen = 'stopReady'; }
+      if (game === 'card') {
+        const n = Math.min(12, S.players.length * 2 + 1);
+        S.g.cards = Array(n).fill(false); S.g.skull = rand(n); S.g.turn = rand(S.players.length); S.screen = 'cards';
+      }
     },
-    open() { S.screen = S.g.game === 'jikaku' ? 'vote' : 'word'; },
+    open() { S.screen = { jikaku: 'vote', wolf: 'word', ng: 'ngShow', majority: 'choose' }[S.g.game]; },
+
+    // NGワード
+    ngSeen() { if (S.g.peek) { S.g.peek = null; S.screen = 'ngTalk'; } else nextPerson('ngReady'); },
+    ngTalk() { unlockAudio(); S.g.until = Date.now() + 300000; S.screen = 'ngTalk'; },
+    ngPeek() { S.screen = 'ngWho'; },
+    ngWho(id) { S.g.peek = +id; S.screen = 'ngShow'; },
+    ngSaid(id) { finish([+id]); },
+    ngSafe() { finish([]); },
+
+    // 多数派
+    choose(v) { S.g.picks.push({ id: S.players[S.g.turn].id, v: +v }); nextPerson('majorityReady'); },
+    majorityResult() {
+      const side = v => S.g.picks.filter(p => p.v === v).map(p => p.id);
+      const [a, b] = [side(0), side(1)];
+      finish(a.length === b.length ? [] : a.length < b.length ? a : b);   // 全員一致なら、少ない方は0人
+    },
+
+    // ピタリ止め
+    stopStart() { S.g.from = Date.now(); S.screen = 'stopRun'; },
+    stopNow() {
+      S.g.times.push({ id: S.players[S.g.turn].id, ms: Date.now() - S.g.from });
+      S.g.turn++;
+      S.screen = S.g.turn < S.players.length ? 'stopReady' : 'stopDone';
+    },
+    stopResult() {
+      const gap = t => Math.abs(t.ms - S.g.target * 1000);
+      S.g.times.sort((a, b) => gap(a) - gap(b));
+      const worst = gap(S.g.times.at(-1));
+      finish(S.g.times.filter(t => gap(t) === worst).map(t => t.id));
+    },
+
+    // ドクロ札
+    flip(i) {
+      if (S.g.cards[i]) return;
+      S.g.cards[i] = true;
+      if (+i === S.g.skull) { beep(70, 1, 'sawtooth'); try { navigator.vibrate?.(400); } catch {} finish([S.players[S.g.turn].id]); }
+      else { beep(660, .08, 'triangle'); S.g.turn = (S.g.turn + 1) % S.players.length; }
+    },
 
     // 自覚ある？
     vote(id) { S.g.pick = +id; S.screen = 'predict'; },
@@ -137,7 +237,7 @@
     },
 
     // お題爆弾
-    redraw() { S.g.q = draw('bakudan'); },
+    redraw() { S.g.q = esc(draw('bakudan')); },
     light() {
       unlockAudio();
       S.g.from = Date.now();
@@ -163,6 +263,7 @@
     undo() {
       S.rounds = S.g.before.rounds;
       S.g.before.players.forEach(b => Object.assign(playerById(b.id), b));
+      S.log.pop();
       S.screen = 'home'; S.g = null;
     }
   };
@@ -202,23 +303,45 @@
     home: () => `
       <div class="top"><h1 tabindex="-1">飲みゲーまとめ</h1>${btn(S.sound ? '音あり' : '音なし', 'sound')}</div>
       <p class="age">お酒は20歳から。ソフトドリンクでも遊べます。</p>
-      <div class="rail">${Object.entries(GAMES).map(([k, g]) =>
-        `<button class="slip" data-a="rules" data-v="${k}"><b>${g.title}</b><span>${g.info.replace('\n', '<br>')}</span></button>`).join('')}</div>
+      ${[0, 4].map(from => `<div class="rail">${[...Object.entries(GAMES).map(([k, g]) =>
+        `<button class="slip" data-a="rules" data-v="${k}"><b>${g.title}</b><span>${g.info.replace('\n', '<br>')}</span></button>`),
+        '<button class="slip any" data-a="omakase" data-v=""><b>おまかせ</b><span>人数に<br>合わせて</span></button>'].slice(from, from + 4).join('')}</div>`).join('')}
       <section class="paper"><div class="top"><h2>参加者と負けた回数</h2>${btn('編集', 'edit')}</div>
-        ${S.players.map(p => `<div class="row"><b>${esc(p.name)}</b>${tally(p.lost)}</div>`).join('')}</section>
+        ${S.players.map(p => `<div class="row"><b>${esc(p.name)}</b>${tally(p.lost)}</div>`).join('')}
+        ${S.log.length ? `<p style="margin-top:12px">${btn('今日の結果発表', 'final', '', 'wide')}</p>` : ''}</section>
       <section><h2 style="margin-bottom:8px">罰ゲーム</h2>
         ${seg('penalty', S.penalty, [['sip', '一口'], ['neta', 'ひとネタ'], ['mix', 'おまかせ']])}
         <p class="small" style="margin-top:8px">「一口」は好きな飲みもので。飲めない人にすすめない、一気飲みはしない、飲んだら運転しない。</p></section>
-      ${btn('使い方と記録の扱い', 'about')}`,
+      <div class="grid two">${btn('お題を足す', 'odai')}${btn('使い方と記録の扱い', 'about')}</div>`,
 
     about: () => `
       <h1 tabindex="-1">使い方と記録の扱い</h1>
       <section class="paper"><h2>お酒について</h2><p>20歳未満の飲酒は法律で禁止されています。妊娠中や授乳中の人、薬を飲んでいる人、運転する人も、お酒なしで遊んでください。具合の悪い人がいたら、すぐにゲームをやめてください。</p></section>
-      <section class="paper"><h2>保存するもの</h2><p>参加者の名前、負けた回数、設定、出たお題の番号を、このスマホのブラウザの中だけに保存します。作った人にも、ほかの人にも送られません。ブラウザのサイトデータを消すと、記録も消えます。</p></section>
-      <section class="paper"><h2>外部との通信</h2><p>ページの配信にCloudflare、文字の表示にGoogle Fontsを使っています。そのとき、IPアドレスなどの接続情報がそれぞれの会社に届きます。</p></section>
+      <section class="paper"><h2>保存するもの</h2><p>参加者の名前、負けた回数、設定、自分たちで足したお題、遊んだゲームの記録を、このスマホのブラウザの中だけに保存します。作った人にも、ほかの人にも送られません。ブラウザのサイトデータを消すと、記録も消えます。</p></section>
+      <section class="paper"><h2>外部との通信</h2><p>ページの配信にGitHub PagesまたはCloudflare、文字の表示にGoogle Fontsを使っています。そのとき、IPアドレスなどの接続情報がそれぞれの会社に届きます。</p></section>
       <section class="paper"><h2>音が鳴らないとき</h2><p>iPhoneは、本体の消音モードを解除して音量を上げてください。</p></section>
       ${/^https:\/\//.test(CONTACT_URL) ? `<p><a href="${esc(CONTACT_URL)}" target="_blank" rel="noopener">問い合わせ</a></p>` : ''}
       ${btn('戻る', 'home', '', 'main')}`,
+
+    odai() {
+      const list = S.custom[S.kind];
+      return `<h1 tabindex="-1">お題を足す</h1>
+        ${seg('odaiKind', S.kind, [['jikaku', '自覚ある？'], ['bakudan', 'お題爆弾']])}
+        <section class="paper"><p>${S.kind === 'jikaku' ? '「この中で一番、〇〇なのは？」の〇〇に入る言葉' : '1人1つずつ答えられるお題'}</p>
+          <div class="edit" style="margin-top:8px"><input id="new-odai" maxlength="30" aria-label="新しいお題" placeholder="${S.kind === 'jikaku' ? '例：ゼミに遅刻しそう' : '例：大学にあるもの'}" autocomplete="off">${btn('足す', 'odaiAdd')}</div>
+          ${list.map((t, i) => `<div class="row"><b>${esc(t)}</b>${btn('消す', 'odaiRemove', i)}</div>`).join('') || '<p class="small">まだありません。50個まで足せます。</p>'}</section>
+        <p class="small">人の見た目や、言われて傷つくことは避けてください。</p>
+        ${btn('戻る', 'home', '', 'main')}`;
+    },
+
+    final() {
+      const rank = ranking(), most = rank[0].lost;
+      return `<h1 tabindex="-1">今日の結果発表</h1>
+        <section class="paper"><p>${S.log.length}回遊んで、一番負けたのは</p><p class="big">${rank.filter(p => p.lost === most && most).map(p => esc(p.name)).join('、') || 'いません'}</p></section>
+        <section class="paper">${rank.map(p => `<div class="row"><b>${esc(p.name)}<br><span class="small">${title(p, rank)}</span></b>${tally(p.lost)}</div>`).join('')}</section>
+        <p class="big" style="font-size:20px;color:var(--gold)">帰る前に、全員で水を1杯どうぞ。</p>
+        ${btn(S.copied ? 'コピーしました' : '結果を送る', 'share', '', 'main')}${btn('戻る', 'home')}`;
+    },
 
     edit: () => `
       <h1 tabindex="-1">参加者</h1><p>座っている順に並べてください。「お題爆弾」はこの順に回ります。</p>
@@ -247,6 +370,31 @@
       <div class="grid">${btn('選ばれる', 'predict', 'yes')}${btn('選ばれない', 'predict', 'no')}</div></div>${btn('投票をやり直す', 'revote')}`,
     jikakuReady: () => `${head()}<div class="mid"><h1 tabindex="-1">全員の投票が終わりました</h1><p>スマホを真ん中に置いて、みんなで見てください。</p></div>
       ${btn('結果を見る', 'jikakuResult', '', 'main')}`,
+
+    ngShow() {
+      const me = S.g.peek || S.players[S.g.turn].id;
+      return `${head()}<div class="mid"><h1 tabindex="-1">ほかの人のNGワード</h1><div class="paper">${S.g.words.map(w =>
+        `<div class="row"><b>${nameOf(w.id)}</b><span class="ngw">${w.id === me ? '？（あなた）' : esc(w.word)}</span></div>`).join('')}</div>
+        <p>声に出さないでください。後で見直せます。</p></div>${btn('隠す', 'ngSeen', '', 'main')}`;
+    },
+    ngReady: () => `${head()}<div class="mid"><h1 tabindex="-1">全員が確かめました</h1><p>ここから5分間、ふつうに話します。</p></div>${btn('会話をはじめる', 'ngTalk', '', 'main')}`,
+    ngTalk: () => `${head()}<div class="mid"><h1 tabindex="-1">言った人の名前を押す</h1><div class="clock" id="clock"></div>
+      ${names('ngSaid', S.players)}</div>${btn('言葉を見直す', 'ngPeek')}${btn('だれも言わずに終わった', 'ngSafe')}`,
+    ngWho: () => `${head()}<div class="mid"><h1 tabindex="-1">見るのはだれ？</h1><p>自分の名前を押してください。ほかの人は画面を見ないでください。</p>${names('ngWho', S.players)}</div>`,
+
+    choose: () => `${head()}<div class="mid"><h1 tabindex="-1">多そうなのは、どっち？</h1>
+      <div class="versus">${S.g.pair.map((t, i) => btn(t, 'choose', i)).join('')}</div></div>`,
+    majorityReady: () => `${head()}<div class="mid"><h1 tabindex="-1">全員が選びました</h1><p>スマホを真ん中に置いて、みんなで見てください。</p></div>${btn('結果を見る', 'majorityResult', '', 'main')}`,
+
+    stopReady: () => `${head()}<div class="mid"><div class="paper"><p>目標</p><h1 tabindex="-1" class="big">${S.g.target}秒ちょうど</h1></div><p>次は<b>${esc(S.players[S.g.turn].name)}</b>です。押した瞬間から数えます。</p></div>${btn('数えはじめる', 'stopStart', '', 'main')}`,
+    stopRun: () => `${head()}<div class="mid"><p style="text-align:center">${esc(S.players[S.g.turn].name)}</p><h1 tabindex="-1" style="text-align:center">${S.g.target}秒だと思ったら</h1></div>
+      <button class="main" style="min-height:42vh;font-size:44px" data-a="stopNow" data-v="">止める</button>`,
+    stopDone: () => `${head()}<div class="mid"><h1 tabindex="-1">全員が終わりました</h1></div>${btn('結果を見る', 'stopResult', '', 'main')}`,
+
+    cards: () => `${head()}<div class="mid"><div class="paper" style="text-align:center"><p>めくる人</p><h1 tabindex="-1" class="big">${esc(S.players[S.g.turn].name)}</h1></div>
+      <div class="deck">${S.g.cards.map((open, i) => open ? '<div class="card open" aria-label="安全な札">○</div>'
+        : `<button class="card" data-a="flip" data-v="${i}" aria-label="${i + 1}枚目の札"></button>`).join('')}</div>
+      <p style="text-align:center">残り${S.g.cards.filter(c => !c).length}枚のうち、1枚がドクロ</p></div>`,
 
     bombReady: () => `${head()}<div class="mid"><div class="paper"><p>お題</p><h1 tabindex="-1" class="big">${S.g.q}</h1></div>
       <p>最初は<b>${esc(S.players[S.g.turn].name)}</b>です。</p></div>${btn('点火する', 'light', '', 'main')}${btn('お題を変える', 'redraw')}`,
@@ -284,7 +432,22 @@
         title = g.note;
         detail = `<div class="paper"><p>みんなの言葉</p><p class="big">${g.common}</p><p style="margin-top:10px">ウルフ（${nameOf(g.wolf)}）の言葉</p><p class="big">${g.odd}</p></div>`;
       }
-      return `${head()}<div class="mid"><h1 tabindex="-1" style="font-size:40px">${title}</h1>${detail}
+      if (g.game === 'ng') {
+        title = g.losers.length ? '言っちゃった！' : '全員、守りきった';
+        detail = `<div class="paper"><p>みんなのNGワード</p>${g.words.map(w => `<div class="row"><b>${nameOf(w.id)}</b><span class="ngw">${esc(w.word)}</span></div>`).join('')}</div>`;
+      }
+      if (g.game === 'majority') {
+        const who = v => g.picks.filter(p => p.v === v).map(p => nameOf(p.id));
+        title = g.losers.length ? '少数派、発見！' : who(0).length && who(1).length ? '引き分け' : '全員一致！';
+        detail = `<div class="paper">${g.pair.map((t, v) => `<div class="row"><b>${t}<br><span class="small">${who(v).join('、') || 'なし'}</span></b><span class="big">${who(v).length}</span></div>`).join('')}</div>`;
+      }
+      if (g.game === 'stop') {
+        title = `目標は${g.target}秒`;
+        detail = `<div class="paper">${g.times.map(t => `<div class="row"><b>${nameOf(t.id)}</b><span class="ngw">${(t.ms / 1000).toFixed(2)}秒（${t.ms < g.target * 1000 ? '−' : '＋'}${Math.abs(t.ms / 1000 - g.target).toFixed(2)}）</span></div>`).join('')}</div>`;
+      }
+      if (g.game === 'card') title = 'ドクロ！';
+      const boom = g.fresh && (g.game === 'bakudan' || g.game === 'card') ? '<div class="boom" aria-hidden="true"></div>' : '';
+      return `${boom}${head()}<div class="mid"><h1 tabindex="-1" style="font-size:40px">${title}</h1>${detail}
         ${g.losers.length ? `<div class="paper">${g.losers.map(l => `<div class="row"><b>${nameOf(l.id)}</b><span style="text-align:right">${l.text}</span></div>`).join('')}</div>` : '<p>今回は罰ゲームなしです。</p>'}
         ${g.water ? '<p class="big" style="font-size:22px;color:var(--gold)">お冷タイム。全員で水を飲みましょう。</p>' : ''}</div>
         ${btn('もう一回', 'start', '', 'main')}
@@ -292,8 +455,25 @@
     }
   };
 
+  // ---------- 結果発表 ----------
+  const ranking = () => [...S.players].sort((a, b) => b.lost - a.lost);
+  // 記録を見て、1人に1つずつ称号を付ける
+  function title(p, rank) {
+    const mine = S.log.filter(l => l.losers.includes(p.id)).map(l => l.game);
+    if (!p.lost) return S.log.length >= 3 ? '最後まで無傷' : '負けなし';
+    const top = Object.keys(GAMES).find(k => mine.filter(g => g === k).length >= 2);
+    if (top) return `「${GAMES[top].title}」が苦手`;
+    if (p.lost === rank[0].lost) return '今日の主役';
+    return p.lost === 1 ? 'ほぼ無傷' : 'いい勝負';
+  }
+  function finalText() {
+    const rank = ranking();
+    return `飲みゲーまとめ 今日の結果（${S.log.length}回）\n` + rank.map(p => `${p.name}：負け${p.lost}回（${title(p, rank)}）`).join('\n');
+  }
+
   function render() {
     app.innerHTML = screens[S.screen]();
+    if (S.g) S.g.fresh = false;
     showClock();
   }
 
@@ -309,7 +489,7 @@
   }
   let nextTick = 0;
   setInterval(() => {
-    if (S.screen === 'talk') showClock();
+    if (S.screen === 'talk' || S.screen === 'ngTalk') showClock();
     if (S.screen !== 'bomb') return;
     const now = Date.now(), past = (now - S.g.from) / (S.g.until - S.g.from); // 0=点火直後、1=爆発
     if (now >= S.g.until) {
@@ -337,6 +517,8 @@
     save(); render();
     if (S.screen !== before) { scrollTo(0, 0); app.querySelector('h1')?.focus({ preventScroll: true }); }
   });
+  // お題の入力欄でEnterを押したら「足す」と同じにする
+  app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'new-odai') app.querySelector('[data-a=odaiAdd]').click(); });
   app.addEventListener('input', e => {
     const p = playerById(+e.target.dataset.id);
     if (p) { p.name = e.target.value; save(); }

@@ -12,8 +12,9 @@ for (const [name, list] of Object.entries(ODAI)) {
 }
 
 // ---------- ゲームを動かす ----------
-function boot() {
-  let now = 1e12, html = '', click, saved = {};
+function boot(saved = {}) {
+  let now = 1e12, html = '', click;
+  const input = { value: '' };
   const timers = [];
   const app = {
     set innerHTML(v) { html = v; }, get innerHTML() { return html; },
@@ -22,12 +23,13 @@ function boot() {
   };
   class FakeDate extends Date { static now() { return now; } }
   vm.runInNewContext(read('contact.js') + read('odai.js') + read('app.js'), {
-    document: { getElementById: id => id === 'app' ? app : null },
+    document: { getElementById: id => id === 'app' ? app : id === 'new-odai' ? input : null },
     localStorage: { getItem: k => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; } },
     window: {}, navigator: {}, scrollTo() {}, Date: FakeDate, setInterval: f => timers.push(f),
   });
   return {
     html: () => html,
+    type(text) { input.value = text; },
     state: () => JSON.parse(saved['nomi-game-v1']),
     wait(ms) { now += ms; timers.forEach(f => f()); },
     // 画面に実際にあるボタンだけを押せる
@@ -78,5 +80,47 @@ const lost = g => g.state().players.map(p => p.lost);
     g.wait(2000); g.press('home');
   }
 }
+// 全員がスマホを受け取って、同じ操作をする
+const each = (g, work) => { for (let i = 0; i < 4; i++) work(i); };
+{ // NGワード：自分の言葉だけは見えない。言った人が負け。見直しても自分の分は隠れる
+  const g = boot();
+  g.press('rules', 'ng'); g.press('start');
+  each(g, i => { g.press('open'); const rows = [...g.html().matchAll(/class="ngw">([^<]*)/g)].map(m => m[1]);
+    assert.equal(rows.length, 4); assert(rows[i].includes('あなた') && rows.filter(r => r.includes('あなた')).length === 1); g.press('ngSeen'); });
+  g.press('ngTalk'); g.press('ngPeek'); g.press('ngWho', 3); assert([...g.html().matchAll(/class="ngw">([^<]*)/g)][2][1].includes('あなた')); g.press('ngSeen');
+  g.press('ngSaid', 2); assert.deepEqual(lost(g), [0, 1, 0, 0]);
+}
+for (const [picks, expected] of [[[0, 0, 0, 1], [0, 0, 0, 1]], [[0, 0, 1, 1], [0, 0, 0, 0]], [[1, 1, 1, 1], [0, 0, 0, 0]]]) { // 多数派
+  const g = boot();
+  g.press('rules', 'majority'); g.press('start');
+  each(g, i => { g.press('open'); g.press('choose', picks[i]); });
+  g.press('majorityResult'); assert.deepEqual(lost(g), expected);
+}
+{ // ピタリ止め：目標から一番遠い人が負け（press は押すたびに1秒進む）
+  const g = boot();
+  g.press('rules', 'stop'); g.press('start');
+  const target = +g.html().match(/(\d+)秒ちょうど/)[1];
+  each(g, i => { g.press('stopStart'); g.wait((target - 1) * 1000 + [0, 300, -2500, 900][i]); g.press('stopNow'); });
+  g.press('stopResult'); assert.deepEqual(lost(g), [0, 0, 1, 0]);
+}
+{ // ドクロ札：全部めくるまでに、必ず1人だけ負ける
+  const g = boot();
+  g.press('rules', 'card'); g.press('start');
+  for (let i = 0; i < 9 && g.html().includes('data-a="flip"'); i++) g.press('flip');
+  assert(g.html().includes('ドクロ！')); assert.equal(lost(g).reduce((a, b) => a + b), 1);
+  g.press('home'); g.press('final'); assert(g.html().includes('1回遊んで'));
+}
+{ // 自分たちで足したお題：タグが混ざっても動かず、保存される
+  const g = boot({ 'nomi-game-v1': JSON.stringify({ players: [{ id: 1, name: 'あ', lost: 0, sips: 0 }, { id: 2, name: 'い', lost: 0, sips: 0 }], used: { bakudan: ODAI.bakudan.map((_, i) => i) } }) });
+  g.press('odai'); g.press('odaiKind', 'bakudan'); g.type('<img src=x>'); g.press('odaiAdd');
+  assert(!g.html().includes('<img')); assert.deepEqual(g.state().custom.bakudan, ['<img src=x>']);
+  g.press('home'); g.press('rules', 'bakudan'); g.press('start'); assert(g.html().includes('&#60;img') && !g.html().includes('<img'));
+}
+{ // おまかせ：2人なら、2人で遊べるゲームだけが選ばれる
+  for (let i = 0; i < 30; i++) {
+    const g = boot({ 'nomi-game-v1': JSON.stringify({ players: [{ id: 1, name: 'あ', lost: 0, sips: 0 }, { id: 2, name: 'い', lost: 0, sips: 0 }] }) });
+    g.press('omakase'); assert(g.html().includes('2人ではじめる'));
+  }
+}
 { const g = boot(); g.press('about'); assert(g.html().includes('保存するもの')); g.press('home'); assert(g.html().includes('お酒は20歳から')); }
-console.log(`OK お題 ${Object.values(ODAI).flat().length}件、ゲーム3本`);
+console.log(`OK お題 ${Object.values(ODAI).flat().length}件、ゲーム7本`);
