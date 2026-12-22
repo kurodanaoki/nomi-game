@@ -70,8 +70,8 @@
 
   // 名前と設定を端末に残す。保存できない環境でも遊べるように try で囲む
   function save() {
-    const { players, penalty, sound, used, rounds, custom, log } = S;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ players, penalty, sound, used, rounds, custom, log })); } catch {}
+    const { players, penalty, sound, used, rounds, custom, log, playedAt } = S;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ players, penalty, sound, used, rounds, custom, log, playedAt })); } catch {}
   }
 
   // 音はファイルを使わず、その場で波形を作って鳴らす
@@ -113,6 +113,7 @@
     // 負けなかった人は「続けて一口」の数を0に戻す
     S.players.forEach(p => { if (!losers.includes(p.id)) p.sips = 0; });
     S.log.push({ game: S.g.game, losers });
+    S.playedAt = Date.now();
     S.g.water = S.rounds % 4 === 0;
     S.g.fresh = true;                     // 爆発の演出を1回だけ出すための印
     S.screen = 'result';
@@ -149,7 +150,7 @@
     penalty(v) { S.penalty = v; },
     sound() { S.sound = !S.sound; unlockAudio(); },
     add() {
-      const id = Math.max(0, ...S.players.map(p => p.id)) + 1;
+      const id = Math.max(0, ...S.players.map(p => p.id), ...S.log.flatMap(l => l.losers)) + 1; // 外した人の番号は使い回さない
       S.players.push({ id, name: id + '番さん', lost: 0, sips: 0 });
     },
     remove(id) { if (S.players.length > 2) S.players = S.players.filter(p => p.id !== +id); },
@@ -527,6 +528,8 @@
   // ---------- 起動 ----------
   function start(kept) {
     try { Object.assign(S, JSON.parse(localStorage.getItem(SAVE_KEY)) || {}); } catch {}
+    // 前に遊んでから12時間たっていたら別の日とみなし、負けた回数を0から始める
+    if (S.playedAt && Date.now() - S.playedAt > 12 * 3600000) { actions.reset(); S.playedAt = 0; save(); }
     if (kept?.screen) S = kept;                    // アプリが更新されたときは、途中の状態から続ける
     render();
   }

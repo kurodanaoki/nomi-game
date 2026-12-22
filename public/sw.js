@@ -21,16 +21,19 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
+    const kept = await cache.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' && await cache.match('./'));
     // 前に取ったものがあるときだけ、6秒で見切りを付ける。初めてのときは、遅くても待つ
-    const limit = await cache.match(e.request, { ignoreSearch: true }) ? { signal: AbortSignal.timeout(6000) } : {};
+    const stop = new AbortController();
+    const timer = kept && setTimeout(() => stop.abort(), 6000);
     try {
-      const fresh = await fetch(e.request, { cache: 'no-cache', ...limit });
-      if (fresh.ok) cache.put(e.request, fresh.clone());
+      const fresh = await fetch(e.request, { cache: 'no-cache', signal: stop.signal });
+      const copy = fresh.clone();
+      await copy.clone().arrayBuffer(); // 中身の最後まで届いたことを確かめてから渡す
+      if (fresh.ok) e.waitUntil(cache.put(e.request, copy).catch(() => {}));
       return fresh;
     } catch (error) {
-      const kept = await cache.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' && await cache.match('./'));
       if (kept) return kept;
       throw error;
-    }
+    } finally { clearTimeout(timer); }
   })());
 });

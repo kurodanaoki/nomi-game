@@ -43,7 +43,7 @@ button:active{transform:translateY(2px)}
 .rail::before{content:"";position:absolute;top:8px;left:-16px;right:-16px;height:12px;background:#4a1a0c;box-shadow:0 4px 0 var(--deep)}
 .slip{position:relative;height:226px;padding:18px 3px 10px;border-radius:2px;background:var(--paper);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:space-between;box-shadow:0 6px 0 var(--deep);transform-origin:50% -10px}
 .slip::before{content:"";position:absolute;top:-10px;width:4px;height:20px;background:var(--ink)}
-.slip b{writing-mode:vertical-rl;font:400 clamp(22px,6.4vw,30px)/1.1 "Dela Gothic One","Hiragino Sans",sans-serif;letter-spacing:.02em;text-orientation:upright}
+button{white-space:nowrap}.versus button,.rail button{white-space:normal}.slip b{white-space:nowrap;writing-mode:vertical-rl;font:400 clamp(22px,6.4vw,25px)/1.1 "Dela Gothic One","Hiragino Sans",sans-serif;letter-spacing:.02em;text-orientation:upright}
 .slip span{font-size:12px;line-height:1.35}.slip.any{background:var(--ink);color:var(--gold)}
 .slip:nth-child(1){background:var(--gold)}
 .slip:nth-child(1){rotate:-1deg}.slip:nth-child(3){rotate:1deg}.rail+.rail .slip:nth-child(1){background:var(--paper)}
@@ -79,6 +79,7 @@ a{color:inherit}h2+p{margin-top:6px}section.paper+section.paper{margin-top:0}
 @keyframes boom{0%{opacity:1;transform:scale(.2)}30%{opacity:1;transform:scale(1.4)}100%{opacity:0;transform:scale(1.8);visibility:hidden}}
 @media(prefers-reduced-motion:reduce){.bomb{animation:none}.boom{display:none}}
 h1,h2,.big,.versus button{word-break:auto-phrase}
+@media(max-width:350px){.top h1{font-size:25px;white-space:nowrap}}
 </style>
 </head>
 <body>
