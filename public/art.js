@@ -65,7 +65,7 @@ const ART = (() => {
     ['#f9cfd6', round('#2b2b30', '#2b2b30') + head('#fff') + '<g fill="#2b2b30"><ellipse cx="35" cy="53" rx="10" ry="12" transform="rotate(25 35 53)"/><ellipse cx="65" cy="53" rx="10" ry="12" transform="rotate(-25 65 53)"/></g>' + eyes(52, '#fff') + nose()],
     ['#c4e3df', '<path d="M50 8q-6 10-2 18M56 10q-6 8-6 16" stroke="#f0b400" stroke-width="5" stroke-linecap="round" fill="none"/>' + head('#ffd83d') + eyes(50) + '<path d="M40 60l10-6 10 6-10 9z" fill="#f07f22"/><g fill="#ffb54a"><circle cx="25" cy="64" r="6"/><circle cx="75" cy="64" r="6"/></g>'],
     ['#dcd6f5', point('#e2652b', '#5b2a18') + head('#e2652b') + '<path d="M13 62q20-2 37 16 17-18 37-16-6 28-37 28T13 62z" fill="#fff"/>' + eyes() + nose()],
-    ['#cdeccf', '<path d="M14 40l6-24 22 14zM86 40l-6-24-22 14z" fill="#e58496"/>' + head('#f7a9b6') + eyes(50) + '<ellipse cx="50" cy="65" rx="14" ry="10" fill="#e58496"/><g fill="#8e3b4c"><ellipse cx="45" cy="65" rx="2.5" ry="4"/><ellipse cx="55" cy="65" rx="2.5" ry="4"/></g>'],
+    ['#cdeccf', '<g fill="#fff">' + Array.from({ length: 11 }, (_, i) => `<circle cx="${(50 + 33 * Math.cos(i * Math.PI / 5.5)).toFixed(1)}" cy="${(50 + 31 * Math.sin(i * Math.PI / 5.5)).toFixed(1)}" r="14"/>`).join('') + '</g><g fill="#e6c3a0"><ellipse cx="17" cy="54" rx="11" ry="6" transform="rotate(-18 17 54)"/><ellipse cx="83" cy="54" rx="11" ry="6" transform="rotate(18 83 54)"/><ellipse cx="50" cy="58" rx="25" ry="27"/></g><g fill="#fff"><circle cx="40" cy="31" r="10"/><circle cx="50" cy="28" r="11"/><circle cx="60" cy="31" r="10"/></g>' + eyes(54).replace('cx="36"', 'cx="39"').replace('cx="64"', 'cx="61"') + nose('#8a5a3c')],
     ['#fbdcc0', '<g fill="#8e9bab"><circle cx="16" cy="36" r="18"/><circle cx="84" cy="36" r="18"/></g><g fill="#e7edf3"><circle cx="16" cy="37" r="10"/><circle cx="84" cy="37" r="10"/></g>' + head('#9fabba') + eyes(50) + '<ellipse cx="50" cy="60" rx="8" ry="12" fill="#333a45"/>'],
     ['#ffd7a8', head('#34466b') + '<path d="M50 44q-12-14-25-4-8 9-3 24 8 20 28 20t28-20q5-15-3-24-13-10-25 4z" fill="#fff"/>' + eyes(54) + '<path d="M41 62h18l-9 10z" fill="#f29a2e"/>'],
     ['#e6efb5', head('#c99a6b') + '<path d="M18 30q-16 14-10 40 14 2 16-22zM82 30q16 14 10 40-14 2-16-22z" fill="#7d5233"/><ellipse cx="50" cy="67" rx="16" ry="12" fill="#f4e2cb"/>' + eyes() + nose()],
@@ -78,11 +78,11 @@ const ART = (() => {
     people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20c.3-4 2.7-6 6.5-6s6.2 2 6.5 6M16 4.500a3.2 3.2 0 0 1 0 6.200M17.5 14.300c2.5.5 3.8 2.5 4 5.7',
     clock: 'M12 3.500a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17ZM12 7.500V12l3.2 2',
     sound: 'M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a7.7 7.7 0 0 1 0 11', mute: 'M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM16 9.500l5 5M21 9.500l-5 5',
-    close: 'M6 6l12 12M18 6L6 18', back: 'M14.5 5l-7 7 7 7', go: 'M9.5 5l7 7-7 7', up: 'M5 14.500l7-7 7 7', plus: 'M12 5v14M5 12h14', pen: 'M5 19l1-4L16.5 4.500l3 3L9 18z',
+    close: 'M6 6l12 12M18 6L6 18', back: 'M14.5 5l-7 7 7 7', go: 'M9.5 5l7 7-7 7', up: 'M5 14.500l7-7 7 7', down: 'M5 9.500l7 7 7-7', dice: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM8.5 8.500v.010M15.5 8.500v.010M12 12v.010M8.5 15.500v.010M15.5 15.500v.010', plus: 'M12 5v14M5 12h14', pen: 'M5 19l1-4L16.5 4.500l3 3L9 18z',
     cup: 'M7 4h10v5a5 5 0 0 1-10 0zM7 5.500H4c0 3 1 4.5 3.3 5M17 5.500h3c0 3-1 4.5-3.3 5M12 14v3.500M8.5 20h7', help: 'M12 3.500a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17ZM9.7 9.500c.2-3 5-2.8 4.6.2-.3 1.7-2.3 1.8-2.3 3.800M12 16.500v.010',
     check: 'M5.5 12.5l4.5 4.5 9-10',
     glass: 'M6 5h12l-1.5 15h-9zM6.6 11h10.8'
   };
   const ico = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[k]}"/></svg>`;
-  return { sign, face, ico, bomb: `<svg class="bomb" viewBox="-90 -124 200 206" aria-hidden="true">${bomb(0, 0, 1)}</svg>`, skull: `<svg viewBox="-40 -36 80 76" aria-hidden="true">${skull(0, 0, 1)}</svg>` };
+  return { sign, face, ico, bomb: `<svg class="bomb" viewBox="-90 -124 200 206" aria-hidden="true">${bomb(0, 0, 1)}</svg>`, skull: `<svg class="skull" viewBox="-40 -36 80 76" aria-hidden="true">${skull(0, 0, 1)}</svg>` };
 })();
