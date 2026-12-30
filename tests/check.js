@@ -26,7 +26,7 @@ function boot(saved = {}, broken = false, slow = false) {
   const app = {
     set innerHTML(v) { html = v; }, get innerHTML() { return html; },
     addEventListener: hear, querySelectorAll: () => [],
-    querySelector: () => ({ focus() {}, classList: { toggle() {} } }),
+    querySelector: () => ({ focus() {}, scrollIntoView() {}, classList: { toggle() {} } }),
   };
   const box = { set innerHTML(v) { secret = v; }, get innerHTML() { return secret; } };   // 押している間だけ、言葉が入る所
   class FakeDate extends Date { static now() { return now; } }
@@ -46,6 +46,11 @@ function boot(saved = {}, broken = false, slow = false) {
       const on1 = { button: 0, target: { closest: s => s === '[data-a=hold]' && html.includes('data-a="hold"') } };
       on.pointerdown(on1); const seen = secret; assert(seen, '押しても出ない'); on.pointerup(); assert.equal(secret, '', '離したら消える');
       return seen;
+    },
+    // 押したまま時間がたち、画面が変わってから指を離す
+    holdThrough(ms, value) {
+      on.pointerdown({ button: 0, target: { closest: () => null } }); this.wait(ms); now += 1300;
+      on.pointerup(); on.click({ detail: 1, target: { closest: () => ({ dataset: { a: value, v: '' } }) } });
     },
     tapAny() { on.click({ target: { closest: () => null } }); },
     step() { assert(later, 'めくる続きがない'); const { f, ms } = later; later = null; now += ms; f(); },
@@ -89,6 +94,11 @@ const people = n => ({ 'nomi-game-v1': JSON.stringify({ players: Array.from({ le
   g.wait(14000); assert(g.html().includes('passBomb'), '15秒より前には爆発しない');
   g.wait(60000); assert(g.html().includes('ドカーン'));
   assert.equal(lost(g).reduce((a, b) => a + b), 1);
+}
+{ // お題爆弾：押したまま爆発して、後から指を離しても、結果を飛ばさない。次に押したときは効く
+  const g = boot();
+  g.press('rules', 'bakudan'); g.press('start'); g.press('light'); g.holdThrough(90000, 'start');
+  assert(g.html().includes('ドカーン')); g.press('start'); assert(g.html().includes('点火する'));
 }
 { // ワードウルフ：1人だけ違う言葉を持ち、当てられたらウルフの負け
   const g = boot();
@@ -335,6 +345,12 @@ for (const [picks, expected] of [[[0, 0, 0, 1], [0, 0, 0, 1]], [[0, 0, 1, 1], [0
   const old = ODAI.bakudan.map((_, i) => i), g = boot({ 'nomi-game-v1': JSON.stringify({ used: { bakudan: old } }) });
   g.press('about'); assert.deepEqual(g.state().used.bakudan, []); assert.equal(g.state().odai, ODAI_SET);
   g.press('home'); g.press('rules', 'bakudan'); g.press('start'); assert.equal(g.reopen(1000).state().used.bakudan.length, 1);
+}
+{ // 多数派：全員が同じなら「分かれた」とは出さない。結果発表：一番負けた人には「ほぼ無傷」と付けない
+  const g = boot({}, false, true); g.press('rules', 'majority'); g.press('start'); each(g, () => { g.press('open'); g.press('choose', 0); g.press('chosen'); });
+  g.press('majorityResult'); g.step(); assert(g.html().includes('全員一致') && !g.html().includes('分かれた'));
+  const f = boot({ 'nomi-game-v1': JSON.stringify({ players: [{ id: 1, name: 'a', lost: 1 }, { id: 2, name: 'b', lost: 1 }], log: [{ game: 'card', losers: [1] }, { game: 'card', losers: [2] }], playedAt: 1e12 }) });
+  f.press('final'); assert(!f.html().includes('ほぼ無傷'));
 }
 { // 結果発表：同じ称号は1人だけ（1回も負けていない人の「負けなし」を除く）
   const ids = [1, 2, 3, 4, 5, 6, 7, 8], log = [[1, 2], [1, 2], [3], [4], [5, 6], [1, 2], [7]].map((losers, i) => ({ game: ['card', 'card', 'stop', 'bakudan', 'itchi', 'card', 'ng'][i], losers }));

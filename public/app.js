@@ -35,14 +35,14 @@
   // hint は看板の下の一言。rules は、うるさい店でも一息で読み上げられる長さにする
   const GAMES = {
     itchi: { title: 'そろえて！', min: 2, info: '2人から|1分', hint: '答えをそろえる', rules: ['お題が出る。相談はなし', '10秒後に、せーので答える', 'ずれた答えの人が負け'] },
-    kashira: { title: '頭文字', min: 3, info: '3人から|3分', hint: '一番いい答えを競う', rules: ['「か」で始まる答えを考える', '30秒後に、順番に発表', '一番票を集めた人が、罰の人を選ぶ'] },
+    kashira: { title: '頭文字', min: 3, info: '3人から|3分', hint: '一番いい答えを競う', rules: ['出た文字で始まる答えを考える', '30秒後に、順番に発表', '票を集めた人が、罰の人を選ぶ'] },
     jikaku: { title: '自覚ある？', min: 3, info: '3人から|3分', hint: '一番〇〇な人に投票', rules: ['「一番〇〇な人」に隠れて投票', '自分が1位になるかも予想する', '予想を外した人が負け'] },
     bakudan: { title: 'お題爆弾', min: 2, info: '2人から|1分', hint: '答えて、隣へ渡す', rules: ['お題の答えを1つ言う', '言えたら、隣へスマホを渡す', '爆発したときに持つ人が負け'] },
     wolf: { title: 'ワードウルフ', min: 3, info: '3人から|5分', hint: '言葉が違う人を探す', rules: ['1人ずつ言葉を見る', '違う言葉の人がウルフ。自分かも', '話し合って、ウルフを当てる'] },
     ng: { title: 'NGワード', min: 3, info: '3人から|5分', hint: '言ったら負けの言葉', rules: ['自分のNGワードだけ見えない', '5分間、ふつうに話す', '自分のNGワードを言ったら負け'] },
-    majority: { title: '多数派', min: 3, info: '3人から|2分', hint: '多そうな方を選ぶ', rules: ['二択のどちらかを隠れて選ぶ', '好みより、みんなが選びそうな方', '少なかった方の人が負け'] },
+    majority: { title: '多数派', min: 3, info: '3人から|2分', hint: '多そうな方を選ぶ', rules: ['二択のどちらかを隠れて選ぶ', '好みより、多そうな方を選ぶ', '少なかった方の人が負け'] },
     stop: { title: 'ピタリ止め', min: 2, info: '2人から|2分', hint: 'ちょうどで止める', rules: ['決められた秒数で止める', '時計は見えない。邪魔はあり', '一番ずれた人が負け'] },
-    card: { title: 'ドクロ札', min: 2, info: '2人から|1分', hint: 'ドクロを避ける', rules: ['順番に1枚めくる', 'もう1枚めくれたら、次の人を選べる', 'ドクロをめくった人が負け'] }
+    card: { title: 'ドクロ札', min: 2, info: '2人から|1分', hint: 'ドクロを避ける', rules: ['順番に1枚めくる', '2枚続けば、次の人を選べる', 'ドクロをめくった人が負け'] }
   };
   const FIRST = ['bakudan', 'itchi'];     // その日の1本目。隠れて見る画面がなく、すぐ笑えるもの
 
@@ -581,7 +581,7 @@
       <div class="versus">${S.g.pair.map((t, i) => `<button data-a="choose" data-v="${i}" aria-pressed="${S.g.pick === i}">${t}</button>`).join('')}</div>
       ${foot(`<button class="btn main" data-a="chosen" data-v="" ${S.g.pick == null ? 'disabled' : ''}>${S.g.pick == null ? 'どちらかを押す' : 'これで決定'}</button>`)}`,
 
-    stopReady: () => `${head()}${steps()}<div class="mid"><p class="turn">${face(turn().id)}${esc(turn().name)}の番</p><h1 tabindex="-1" class="goal"><b>${S.g.target}秒</b>ちょうどで止める</h1><p>押した瞬間から数えます。時計は出ません</p></div>${foot(btn('数えはじめる', 'stopStart', '', 'main'))}`,
+    stopReady: () => `${head()}${steps()}<div class="mid"><p class="turn">${face(turn().id)}${esc(turn().name)}の番</p><h1 tabindex="-1" class="goal"><b>${S.g.target}秒</b>ちょうどで止める</h1><p>押した瞬間から数えます。<br>時計は出ません</p></div>${foot(btn('数えはじめる', 'stopStart', '', 'main'))}`,
     stopRun: () => `${head()}<div class="mid"><h1 tabindex="-1" class="turn">${face(turn().id)}${S.g.target}秒だと思ったら</h1>
       <button class="stop-btn" data-a="stopNow" data-v="">止める</button></div>`,
 
@@ -603,8 +603,8 @@
       if (S.g.game === 'itchi' && S.players.length === 2) return `${head()}<div class="mid"><p>${S.g.q}</p>${big('2人の答えは？', 'h1')}</div>
         ${foot(`<div class="two">${btn('そろった', 'pair', 'same')}${btn('ずれた', 'pair', 'differ')}</div>`)}`;
       const { kana, picked } = S.g, n = picked.length;
-      return `${head()}<div class="mid">${big(kana ? '一番票を集めたのは？' : 'ずれたのは？', 'h1')}<p>${kana ? '「せーの」で、いいと思った答えの人を指さす。<br>同数なら2人まで' : '一番多かった答えと違う人を、全員押す'}</p></div>
-        ${foot(names('pick', S.players, picked) + (kana && !n ? '<button class="btn main" disabled>名前を押す</button>' : btn(n ? `この${n}人で決定` : '全員そろった！', 'picked', '', 'main')))}`;
+      return `${head()}<div class="mid">${big(kana ? '一番票を集めたのは？' : 'ずれたのは？', 'h1')}<p>${kana ? '「せーの」で、自分以外の一番いい答えの人を指さす。<br>同数なら2人まで' : '一番多い答えと違う人を押す。<br>同数で割れたら、全員を押す'}</p></div>
+        ${foot(names('pick', S.players, picked) + (kana && !n ? '<button class="btn main" disabled>名前を押す</button>' : btn(!n ? '全員そろった！' : !kana && n === S.players.length ? '全員ばらばら（罰なし）' : `この${n}人で決定`, 'picked', '', 'main')))}`;
     },
     judge: () => `${head()}<div class="mid"><div class="tops ${S.g.picked.length > 1 ? 'pair' : ''}">${S.g.picked.map(face).join('')}</div><h1 tabindex="-1">${S.g.picked.map(nameOf).join('と')}が選ぶ</h1><p>罰を受ける人を1人</p></div>
       ${foot(names('judge', S.players.filter(p => !S.g.picked.includes(p.id))) + btn('今回はなし', 'judge', 'none'))}`,
@@ -680,7 +680,7 @@
         ${step ? `<div class="tops ${n > 1 ? 'pair' : ''} ${step === 1 ? 'pop' : ''}">${g.tops.slice(0, 6).map(face).join('')}</div>${step === 1 ? `${big(g.tops.map(nameOf).join('、'), 'h1')}<p class="mini">${g.counts[0].n}票</p>`
           : `<p>${n > 1 ? '本人たちの予想は' : `${nameOf(g.tops[0])}の予想は`}</p>${n > 1 ? `<div class="guesses">${g.tops.map(id => `<p><b>${nameOf(id)}</b>「${guessOf(g, id) ? '選ばれる' : '選ばれない'}」</p>`).join('')}</div>` : big(guessOf(g, g.tops[0]) ? '「選ばれる」' : '「選ばれない」', 'h1')}`}` : ''}`;
     },
-    majority: (g, step) => `<h1 tabindex="-1">${step ? '分かれた！' : '多かったのは…'}</h1>${board(g, step)}${step ? '' : crowd(S.players.map(p => p.id))}`,
+    majority: (g, step) => `<h1 tabindex="-1">${!step ? '多かったのは…' : g.losers.length ? '分かれた！' : headline(g)}</h1>${board(g, step)}${step ? '' : crowd(S.players.map(p => p.id))}`,
     stop: (g, step) => `<h1 tabindex="-1" class="goal"><b>${g.target}秒</b>に近い順</h1><div class="lines">${g.times.map((t, i) => i <= step ? stopRow(g, t, i, i === step ? 'new' : '') : `<div class="row"><i>${i + 1}</i></div>`).join('')}</div>`
   };
   // 罰の下に出す内訳
@@ -705,7 +705,7 @@
       const mine = S.log.filter((_, i) => lost[i]).map(l => l.game), worst = [...new Set(mine)].map(k => [k, mine.filter(x => x === k).length]).filter(x => x[1] > 1).sort((a, b) => b[1] - a[1]);
       const list = p.lost ? [
         p.lost === rank[0].lost && '今日の主役', ...worst.map(([k]) => `「${GAMES[k].title}」が苦手`), run(true) > 1 && `${run(true)}回続けて負け`,
-        p.lost === 1 && 'ほぼ無傷', lost[0] && '最初に負けた人', lost.at(-1) && '最後に負けた人', run(false) > 2 && `${run(false)}回続けてセーフ`, 'いい勝負', ...worst.map(([k, n]) => `「${GAMES[k].title}」で${n}敗`), ...mine.map(k => `「${GAMES[k].title}」で1敗`)
+        p.lost === 1 && rank[0].lost > 1 && 'ほぼ無傷', lost[0] && '最初に負けた人', lost.at(-1) && '最後に負けた人', run(false) > 2 && `${run(false)}回続けてセーフ`, 'いい勝負', ...worst.map(([k, n]) => `「${GAMES[k].title}」で${n}敗`), ...mine.map(k => `「${GAMES[k].title}」で1敗`)
       ] : [S.log.length >= 3 && '最後まで無傷', '負けなし'];
       given[p.id] = list.find(t => t && (!used.has(t) || t === '負けなし')) || '';
       used.add(given[p.id]);
@@ -807,7 +807,10 @@
     show(S.screen !== before, action, value);
   }
   let lockUntil = 0, unlock, beat;
+  // 押したまま画面が変わったら（爆発など）、その指を離しても、次の画面の同じ場所にあるボタンは押さない
+  let down = false, stale = false;
   function show(moved, action, value) {
+    if (moved) stale = down;
     save(); keepAwake(playing());
     // 二度押しの2回目が、次の画面のボタンに当たらないようにする。画面が変わってからしばらくは、薄い色にして受け付けない
     const wait = !moved && S.g?.step != null ? 0 : !moved || !playing() ? 350 : S.screen === 'result' ? 1200 : 900;
@@ -819,6 +822,7 @@
       render();
       // 描き直すとボタンは作り直される。キーボードの位置を、画面が同じなら押したボタンへ、変わったなら見出しへ移す
       if (moved) scrollTo(0, 0);
+      app.querySelector('.new')?.scrollIntoView({ block: 'center' });                       // 人数が多いと、めくった行が画面の下に隠れるため
       const same = !moved && [...app.querySelectorAll('button:enabled')].find(b => b.dataset.a === action && b.dataset.v === value);
       const name = action === 'edit' && value && document.getElementById('name-' + value);   // 顔を押して来たら、その人の名前をすぐ打てるように
       (same || name || app.querySelector('h1'))?.focus({ preventScroll: !name });
@@ -852,15 +856,16 @@
     if (b?.dataset.a === 'showWord') holding ? conceal() : reveal();   // 押し続けられない人（読み上げを使う人など）は、押すたびに切り替える
     else if (b && b.dataset.a !== 'hold') press(b.dataset.a, b.dataset.v);
   };
-  app.addEventListener('click', tap);
+  app.addEventListener('click', e => { if (stale && e.detail) stale = false; else tap(e); });   // detail が 0 なのは、キーボードで押したとき
   // 0.01秒を競う「止める」だけは、指を離したときではなく、触れた瞬間に受け取る
   app.addEventListener('pointerdown', e => {
+    down = true; stale = false;
     if (e.button !== 0) return;
     if (e.target.closest('[data-a=stopNow]')) tap(e);
     if (e.target.closest('[data-a=hold]') && Date.now() >= lockUntil) reveal();
   });
   // 秘密の言葉は、指やキーを離したら、画面のどこであっても消す
-  for (const type of ['pointerup', 'pointercancel', 'blur']) addEventListener(type, conceal);
+  for (const type of ['pointerup', 'pointercancel', 'blur']) addEventListener(type, () => { down = false; conceal(); });
   app.addEventListener('keyup', e => { if (e.target.closest('[data-a=hold]')) conceal(); });
   app.addEventListener('contextmenu', e => { if (e.target.closest('[data-a=hold]')) e.preventDefault(); });   // 長押しのメニューを出さない
   app.addEventListener('toggle', e => { S.fold = e.target.open; }, true);
